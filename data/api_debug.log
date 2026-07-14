@@ -124540,3 +124540,66 @@ PAYLOAD DATA:
   "laravel_response": "{\"status\":\"success\",\"message\":\"User Hotspot \\\"U\\\" berhasil dinonaktifkan!\"}"
 }
 -------------------------------------------
+[14/7/2026, 13.07.02 WIB] [CRON-SYSTEM] [CRON-TRIGGER-ACTIVITY]
+PAYLOAD DATA:
+{
+  "expired_customers_action": 2,
+  "pending_timeouts_action": 0
+}
+-------------------------------------------
+[14/7/2026, 13.07.02 WIB] [QUEUE-WORKER] [EXECUTE-DISABLE-CUSTOMER-EXPIRED]
+PAYLOAD DATA:
+{
+  "name": "P",
+  "laravel_response": "{\"status\":\"success\",\"message\":\"User Hotspot \\\"P\\\" berhasil dinonaktifkan!\"}"
+}
+-------------------------------------------
+[14/7/2026, 13.07.03 WIB] [QUEUE-WORKER] [EXECUTE-DISABLE-CUSTOMER-EXPIRED]
+PAYLOAD DATA:
+{
+  "name": "U",
+  "laravel_response": "{\"status\":\"success\",\"message\":\"User Hotspot \\\"U\\\" berhasil dinonaktifkan!\"}"
+}
+-------------------------------------------
+[14/7/2026, 13.08.01 WIB] [CRON-SYSTEM] [CRON-TRIGGER-ACTIVITY]
+PAYLOAD DATA:
+{
+  "expired_customers_action": 2,
+  "pending_timeouts_action": 0
+}
+-------------------------------------------
+[14/7/2026, 13.08.01 WIB] [QUEUE-WORKER] [EXECUTE-DISABLE-CUSTOMER-EXPIRED]
+PAYLOAD DATA:
+{
+  "name": "P",
+  "laravel_response": "{\"status\":\"success\",\"message\":\"User Hotspot \\\"P\\\" berhasil dinonaktifkan!\"}"
+}
+-------------------------------------------
+[14/7/2026, 13.08.02 WIB] [QUEUE-WORKER] [EXECUTE-DISABLE-CUSTOMER-EXPIRED]
+PAYLOAD DATA:
+{
+  "name": "U",
+  "laravel_response": "{\"status\":\"success\",\"message\":\"User Hotspot \\\"U\\\" berhasil dinonaktifkan!\"}"
+}
+-------------------------------------------
+[14/7/2026, 13.09.01 WIB] [CRON-SYSTEM] [CRON-TRIGGER-ACTIVITY]
+PAYLOAD DATA:
+{
+  "expired_customers_action": 2,
+  "pending_timeouts_action": 0
+}
+-------------------------------------------
+[14/7/2026, 13.09.01 WIB] [QUEUE-WORKER] [EXECUTE-DISABLE-CUSTOMER-EXPIRED]
+PAYLOAD DATA:
+{
+  "name": "P",
+  "laravel_response": "{\"status\":\"success\",\"message\":\"User Hotspot \\\"P\\\" berhasil dinonaktifkan!\"}"
+}
+-------------------------------------------
+[14/7/2026, 13.09.02 WIB] [QUEUE-WORKER] [EXECUTE-DISABLE-CUSTOMER-EXPIRED]
+PAYLOAD DATA:
+{
+  "name": "U",
+  "laravel_response": "{\"status\":\"success\",\"message\":\"User Hotspot \\\"U\\\" berhasil dinonaktifkan!\"}"
+}
+-------------------------------------------
