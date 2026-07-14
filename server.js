@@ -1,0 +1,554 @@
+const express = require('express');
+const cors = require('cors');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const app = express();
+const PORT = 3003;
+const LARAVEL_API_BASE = "http://172.17.0.1:8000/api"; 
+const EXTERNAL_API_KEY = "HesyaSecretAPIKey2026_MajuBersama"; 
+
+app.use(cors());
+app.use(express.json({ limit: '100mb' }));
+app.use(express.urlencoded({ extended: true, limit: '100mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+const DATA_DIR = path.join('/app', 'data');
+const DB_FILE = path.join(DATA_DIR, 'history.json');
+const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
+const PERMISSIONS_FILE = path.join(DATA_DIR, 'permissions.json');
+const PENDING_FILE = path.join(DATA_DIR, 'pending_vouchers.json'); 
+const PAYMENTS_FILE = path.join(DATA_DIR, 'payments.json');
+const MAC_HISTORY_FILE = path.join(DATA_DIR, 'mac_history.json'); 
+const SYSTEM_LOG_FILE = path.join(DATA_DIR, 'api_debug.log');
+
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+let db = { devices: {} };
+let accounts = { tokens: {}, adminAuth: { username: "admin", password: "AdminRahasia123" }, customers: {} };
+let permissions = []; 
+let pendingVouchers = []; 
+let payments = [];
+let macHistory = {};
+let executionQueue = []; 
+
+const loadJSONFileSync = (filePath, defaultStructure) => {
+    if (fs.existsSync(filePath)) {
+        try { return JSON.parse(fs.readFileSync(filePath, 'utf8')); } catch (e) { return defaultStructure; }
+    }
+    return defaultStructure;
+};
+
+db = loadJSONFileSync(DB_FILE, { devices: {} });
+accounts = loadJSONFileSync(ACCOUNTS_FILE, { tokens: {}, adminAuth: { username: "admin", password: "AdminRahasia123" }, customers: {} });
+permissions = loadJSONFileSync(PERMISSIONS_FILE, []);
+pendingVouchers = loadJSONFileSync(PENDING_FILE, []);
+payments = loadJSONFileSync(PAYMENTS_FILE, []);
+macHistory = loadJSONFileSync(MAC_HISTORY_FILE, {});
+
+if (!accounts.adminAuth) {
+    accounts.adminAuth = { username: "admin", password: "AdminRahasia123" };
+}
+
+const saveAccounts = () => fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2));
+const savePermissions = () => fs.writeFileSync(PERMISSIONS_FILE, JSON.stringify(permissions, null, 2));
+const savePendingVouchers = () => fs.writeFileSync(PENDING_FILE, JSON.stringify(pendingVouchers, null, 2));
+const savePayments = () => fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(payments, null, 2));
+const saveMacHistory = () => fs.writeFileSync(MAC_HISTORY_FILE, JSON.stringify(macHistory, null, 2));
+
+let isWritingDb = false;
+const queueSaveDb = () => {
+    if (isWritingDb) return;
+    isWritingDb = true;
+    setTimeout(() => {
+        fs.writeFile(DB_FILE, JSON.stringify(db, null, 2), 'utf8', () => { isWritingDb = false; });
+    }, 100);
+};
+
+function dapatkanWaktuWIB() {
+    const stringWaktu = new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" });
+    return new Date(stringWaktu);
+}
+
+function writeSystemLog(category, actionType, detailObjectOrMessage) {
+    const waktuWIB = dapatkanWaktuWIB().toLocaleString('id-ID');
+    let detailText = typeof detailObjectOrMessage === 'object' ? JSON.stringify(detailObjectOrMessage, null, 2) : detailObjectOrMessage;
+    const formatLog = `[${waktuWIB} WIB] [${category.toUpperCase()}] [${actionType}]\nPAYLOAD DATA:\n${detailText}\n-------------------------------------------\n`;
+    
+    try { fs.appendFileSync(SYSTEM_LOG_FILE, formatLog, 'utf8'); } catch(e){}
+
+    fetch('http://hesya-log-bot:3009/api/log/trigger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            category: category,
+            actionType: actionType,
+            detail: detailObjectOrMessage
+        })
+    }).catch(err => {});
+}
+
+function parseTrafficStringToBytes(textVolume) {
+    if (!textVolume || typeof textVolume !== 'string') return 0;
+    const numVal = parseFloat(textVolume); if (isNaN(numVal)) return 0;
+    if (textVolume.toUpperCase().includes('GB')) return numVal * 1024 * 1024 * 1024;
+    if (textVolume.toUpperCase().includes('MB')) return numVal * 1024 * 1024;
+    return numVal;
+}
+
+function hitungTotalUptime(history, status) {
+    let totalMs = 0; const sekarang = dapatkanWaktuWIB();
+    if (!history || !Array.isArray(history)) return "0m";
+    history.forEach(session => {
+        if (session.login_time && session.logout_time) totalMs += (new Date(session.logout_time) - new Date(session.login_time));
+        else if (session.login_time && !session.logout_time && status === 'online') totalMs += (sekarang - new Date(session.login_time));
+    });
+    if (totalMs <= 0 || isNaN(totalMs)) return "0m";
+    const totalMenit = Math.floor(totalMs / 60000);
+    if (totalMenit < 60) return `${totalMenit}m`;
+    return `${Math.floor(totalMenit / 60)}j ${totalMenit % 60}m`;
+}
+
+function cekApakahCustomerExpired(username) {
+    const cust = accounts.customers[username];
+    if (!cust || !cust.expiredDate || cust.expiredDate === "Unlimited") return false;
+    return dapatkanWaktuWIB() > new Date(cust.expiredDate);
+}
+
+// ================= COORPORATE QUEUE WORKER ENGINE =================
+let isProcessingQueue = false;
+setInterval(async () => {
+    if (executionQueue.length === 0 || isProcessingQueue) return;
+    
+    isProcessingQueue = true;
+    const task = executionQueue.shift();
+    
+    if (task.action === 'kick' || task.action === 'kick_then_delete') {
+        let laravelKickRes = "No Active Session";
+        try {
+            // 🔥 FIX: URL disamakan ke rute asli Laravel Anda yaitu '/kick-active'
+            const resKick = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/kick-active`, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' }, 
+                body: JSON.stringify({ username: task.name }) 
+            });
+            laravelKickRes = await resKick.text();
+        } catch (e) { laravelKickRes = `Error: ${e.message}`; }
+
+        for (let k in db.devices) {
+            if (db.devices[k].username && db.devices[k].username.toLowerCase() === task.name.toLowerCase()) {
+                db.devices[k].status = 'offline';
+                const lastIdx = db.devices[k].history.length - 1;
+                if (lastIdx >= 0 && !db.devices[k].history[lastIdx].logout_time) {
+                    db.devices[k].history[lastIdx].logout_time = dapatkanWaktuWIB().toISOString();
+                }
+            }
+        }
+        queueSaveDb();
+
+        writeSystemLog("QUEUE-WORKER", `EXECUTE-KICK-${task.reason || 'MANUAL'}`, { name: task.name, laravel_response: laravelKickRes });
+        
+        if (task.action === 'kick_then_delete') {
+            executionQueue.unshift({ action: 'delete_only', name: task.name, reason: task.reason, owner: task.owner });
+        }
+
+    } else if (task.action === 'delete_only') {
+        let laravelDeleteRes = "Not Executed";
+        try {
+            const resDel = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/delete-user`, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' }, 
+                body: JSON.stringify({ username: task.name }) 
+            });
+            laravelDeleteRes = await resDel.text();
+        } catch (e) { laravelDeleteRes = `Error: ${e.message}`; }
+        writeSystemLog("QUEUE-WORKER", `STEP-2-DELETE-${task.reason || 'MANUAL'}`, { name: task.name, laravel_response: laravelDeleteRes });
+
+    } else if (task.action === 'update') {
+        let laravelUpdateRes = "Not Executed";
+        try {
+            const resUpdate = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/update-user`, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' }, 
+                body: JSON.stringify({ old_username: task.oldName, name: task.name, password: task.password, profile: task.profile, comment: task.comment }) 
+            });
+            laravelUpdateRes = await resUpdate.text();
+            writeSystemLog("QUEUE-WORKER", "EXECUTE-UPDATE-SUCCESS", { username: task.name, old_name: task.oldName, laravel_response: laravelUpdateRes });
+        } catch (e) { writeSystemLog("QUEUE-WORKER", "EXECUTE-UPDATE-FAILED", { username: task.name, error: e.message }); }
+
+    } else if (task.action === 'disable') {
+        let laravelDisableRes = "Not Executed";
+        try {
+            const resDisable = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/disable-user`, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' }, 
+                body: JSON.stringify({ username: task.name }) 
+            });
+            laravelDisableRes = await resDisable.text();
+        } catch (e) { laravelDisableRes = `Error: ${e.message}`; }
+
+        for (let k in db.devices) {
+            if (db.devices[k].username && db.devices[k].username.toLowerCase() === task.name.toLowerCase()) {
+                db.devices[k].status = 'offline';
+                const lastIdx = db.devices[k].history.length - 1;
+                if (lastIdx >= 0 && !db.devices[k].history[lastIdx].logout_time) {
+                    db.devices[k].history[lastIdx].logout_time = dapatkanWaktuWIB().toISOString();
+                }
+            }
+        }
+        queueSaveDb();
+        writeSystemLog("QUEUE-WORKER", `EXECUTE-DISABLE-${task.reason || 'MANUAL'}`, { name: task.name, laravel_response: laravelDisableRes });
+
+    } else if (task.action === 'enable') {
+        let laravelEnableRes = "Not Executed";
+        try {
+            const resEnable = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/enable-user`, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' }, 
+                body: JSON.stringify({ username: task.name }) 
+            });
+            laravelEnableRes = await resEnable.text();
+        } catch (e) { laravelEnableRes = `Error: ${e.message}`; }
+        writeSystemLog("QUEUE-WORKER", "EXECUTE-ENABLE", { username: task.name, laravel_response: laravelEnableRes });
+
+    } else if (task.action === 'insert') {
+        try {
+            const resAdd = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/add-user`, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' }, 
+                body: JSON.stringify({ name: task.name, password: task.password, profile: task.profile, comment: task.comment }) 
+            });
+            const laravelAddRes = await resAdd.text();
+            writeSystemLog("QUEUE-WORKER", "EXECUTE-INSERT-SUCCESS", { username: task.name, laravel_response: laravelAddRes });
+        } catch (e) { writeSystemLog("QUEUE-WORKER", "EXECUTE-INSERT-FAILED", { username: task.name, error: e.message }); }
+    }
+
+    setTimeout(() => { isProcessingQueue = false; }, 1000);
+}, 200);
+
+// ================= CRON TRIGGER =================
+app.get('/api/cron/debian-trigger', (req, res) => {
+    const sekarangWIB = dapatkanWaktuWIB();
+    let totalExpiredCustomer = 0; let totalPendingTimeout = 0;
+    
+    for (let cName in accounts.customers) {
+        if (cekApakahCustomerExpired(cName)) {
+            const targetVouchers = permissions.filter(v => v.createdBy === cName);
+            for (let vch of targetVouchers) {
+                if (!executionQueue.some(q => q.name === vch.name && q.action === 'disable')) {
+                    executionQueue.push({ action: 'disable', name: vch.name, reason: 'CUSTOMER-EXPIRED', owner: cName });
+                    totalExpiredCustomer++;
+                }
+            }
+        }
+    }
+
+    let tetapPending = [];
+    for (const pv of pendingVouchers) {
+        const owner = accounts.customers[pv.createdBy];
+        let batasMs = 60 * 60 * 1000; 
+        if (owner && owner.waktuTungguNilai) {
+            let n = parseInt(owner.waktuTungguNilai);
+            if (owner.waktuTungguSatuan === 'jam') batasMs = n * 60 * 60 * 1000;
+            else if (owner.waktuTungguSatuan === 'menit') batasMs = n * 60 * 1000;
+        }
+        
+        if (sekarangWIB - new Date(pv.createdAt) > batasMs) {
+            if (!executionQueue.some(q => q.name === pv.name && q.action === 'kick_then_delete')) {
+                executionQueue.push({ action: 'kick_then_delete', name: pv.name, reason: 'PENDING-TIMEOUT', owner: pv.createdBy });
+                totalPendingTimeout++;
+            }
+        } else { tetapPending.push(pv); }
+    }
+    pendingVouchers = tetapPending; savePendingVouchers();
+    
+    if (totalExpiredCustomer > 0 || totalPendingTimeout > 0) {
+        writeSystemLog("CRON-SYSTEM", "CRON-TRIGGER-ACTIVITY", { expired_customers_action: totalExpiredCustomer, pending_timeouts_action: totalPendingTimeout });
+    }
+    res.json({ success: true, vouchersAddedToQueue: totalExpiredCustomer + totalPendingTimeout });
+});
+
+// ================= USER MANAGER VOUCHER SYSTEM =================
+app.post('/api/usermanager/list', async (req, res) => {
+    const session = accounts.tokens[req.body.token]; if (!session) return res.status(403).json({ success: false });
+    let perm = (session.role === 'admin') ? permissions : permissions.filter(p => p.createdBy === session.username);
+    let pend = (session.role === 'admin') ? pendingVouchers : pendingVouchers.filter(p => p.createdBy === session.username);
+    res.json({ success: true, permanent: perm.map(v => ({ ...v, isOwnerExpired: cekApakahCustomerExpired(v.createdBy) })), pending: pend });
+});
+
+app.post('/api/usermanager/add', async (req, res) => {
+    const { token, name, password, profile, comment, selectedRule, customCommentSuffix, isEditMode, oldName, targetCustomer } = req.body;
+    const session = accounts.tokens[token]; if (!session) return res.status(403).json({ message: 'Akses ditolak' });
+    
+    let finalProfile = profile || 'default'; let pembuatVoucher = (session.role === 'admin' && targetCustomer) ? targetCustomer : session.username;
+    if (session.role !== 'admin' && cekApakahCustomerExpired(session.username)) return res.json({ success: false, message: 'Gagal! Akun Anda diisolir.' });
+
+    const dataOwner = accounts.customers[pembuatVoucher];
+    if (dataOwner) {
+        if (session.role === 'admin' && cekApakahCustomerExpired(pembuatVoucher)) return res.json({ success: false, message: 'Gagal! Customer target sedang expired.' });
+        const totalVchExist = permissions.filter(p => p.createdBy === pembuatVoucher).length + pendingVouchers.filter(pv => pv.createdBy === pembuatVoucher).length;
+        if (totalVchExist >= (parseInt(dataOwner.maxUserLimit) || 5) && String(isEditMode) !== "true") {
+            return res.json({ success: false, message: 'Gagal! Jumlah jatah limit maksimal perangkat sudah penuh.' });
+        }
+    }
+
+    let ruleText = (selectedRule || '').replace(/standard\s*\|\s*/gi, '').replace(/standard/gi, '').trim();
+    let suffixText = (customCommentSuffix || comment || '').replace(/standard\s*\|\s*/gi, '').replace(/standard/gi, '').trim();
+    
+    if (suffixText.includes('|')) {
+        let belahan = suffixText.split('|');
+        if (!ruleText) ruleText = belahan[0].trim();
+        suffixText = belahan[1].trim();
+    }
+    if (!suffixText) suffixText = "user 1";
+    if (!ruleText) ruleText = "user";
+    
+    let finalComment = session.role === 'admin' && comment ? comment : `${ruleText} | ${suffixText}`.trim();
+
+    const logData = { id: crypto.randomBytes(8).toString('hex'), createdBy: pembuatVoucher, name, password, profile: finalProfile, comment: finalComment, statusLock: 'active', createdAt: dapatkanWaktuWIB().toISOString() };
+
+    if (String(isEditMode) === "true" && oldName) {
+        executionQueue.push({ action: 'update', oldName: oldName, name: name, password: password, profile: finalProfile, comment: finalComment });
+        permissions = permissions.filter(p => p.name !== oldName); pendingVouchers = pendingVouchers.filter(pv => pv.name !== oldName);
+        
+        logData.status = 'approved'; 
+        permissions.push(logData); 
+        savePermissions(); savePendingVouchers();
+        writeSystemLog("USERMANAGER-VOUCHER", "VOUCHER-EDIT-DIRECT", logData);
+        return res.json({ success: true, message: 'Voucher berhasil diedit langsung ke MikroTik!' });
+    }
+
+    executionQueue.push({ action: 'insert', name, password, profile: finalProfile, comment: finalComment });
+    if (session.role === 'admin') { 
+        logData.status = 'approved'; permissions.push(logData); savePermissions(); 
+        writeSystemLog("USERMANAGER-VOUCHER", "VOUCHER-CREATE-ADMIN", logData);
+    } else { 
+        logData.status = 'pending'; pendingVouchers.push(logData); savePendingVouchers(); 
+        writeSystemLog("USERMANAGER-VOUCHER", "VOUCHER-CREATE-CUSTOMER-PENDING", logData);
+    }
+    res.json({ success: true, message: 'Voucher dimasukkan ke antrean input MikroTik!' });
+});
+
+app.post('/api/usermanager/disable', async (req, res) => {
+    const { token, username } = req.body; const session = accounts.tokens[token]; if (!session) return res.status(403).json({ success: false });
+    executionQueue.push({ action: 'disable', name: username, reason: 'MANUAL-DISABLE', owner: session.username });
+    let idx = permissions.findIndex(p => p.name === username); if (idx !== -1) { permissions[idx].statusLock = 'disabled'; savePermissions(); }
+    writeSystemLog("USERMANAGER-VOUCHER", "VOUCHER-DISABLE-MANUAL", { operator: session.username, target_voucher: username });
+    res.json({ success: true, message: `Voucher "${username}" dinonaktifkan!` });
+});
+
+app.post('/api/usermanager/enable', async (req, res) => {
+    const { token, username } = req.body; const session = accounts.tokens[token]; if (!session) return res.status(403).json({ success: false });
+    executionQueue.push({ action: 'enable', name: username, owner: session.username });
+    let idx = permissions.findIndex(p => p.name === username); if (idx !== -1) { permissions[idx].statusLock = 'active'; savePermissions(); }
+    writeSystemLog("USERMANAGER-VOUCHER", "VOUCHER-ENABLE-MANUAL", { operator: session.username, target_voucher: username });
+    res.json({ success: true, message: `Voucher "${username}" diaktifkan kembali!` });
+});
+
+app.post('/api/usermanager/delete', async (req, res) => {
+    const { token, username } = req.body; const session = accounts.tokens[token]; if (!session) return res.status(403).json({ success: false });
+    executionQueue.unshift({ action: 'kick_then_delete', name: username, reason: 'MANUAL-DELETE' });
+    permissions = permissions.filter(p => p.name !== username); pendingVouchers = pendingVouchers.filter(pv => pv.name !== username);
+    savePermissions(); savePendingVouchers(); 
+    writeSystemLog("USERMANAGER-VOUCHER", "VOUCHER-DELETE-MANUAL", { operator: session.username, target_voucher: username });
+    res.json({ success: true, message: "Sukses masuk antrean hapus total!" });
+});
+
+app.post('/api/admin/approve-voucher', (req, res) => {
+    const { token, id, action } = req.body; const session = accounts.tokens[token]; if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    const idx = pendingVouchers.findIndex(pv => pv.name === id); if (idx === -1) return res.json({ success: false, message: 'Data tidak ditemukan!' }); const voucher = pendingVouchers[idx];
+    if (action === 'reject') { 
+        pendingVouchers = pendingVouchers.filter(pv => pv.name !== id); savePendingVouchers(); 
+        writeSystemLog("USERMANAGER-VOUCHER", "VOUCHER-REJECTED-BY-ADMIN", { voucher_name: id });
+        return res.json({ success: true, message: `Voucher "${voucher.name}" ditolak!` }); 
+    }
+    if (action === 'approve') {
+        executionQueue.push({ action: 'insert', name: voucher.name, password: voucher.password, profile: voucher.profile, comment: voucher.comment });
+        voucher.status = 'approved'; permissions.push(voucher); pendingVouchers = pendingVouchers.filter(pv => pv.name !== id); savePermissions(); savePendingVouchers();
+        writeSystemLog("USERMANAGER-VOUCHER", "VOUCHER-APPROVED-BY-ADMIN", voucher);
+        return res.json({ success: true, message: `Voucher "${voucher.name}" disetujui!` });
+    }
+});
+
+// ================= TELEMETRY LAYER DENGAN BOT TELEGRAM TRIGGER =================
+app.post('/api/mikrotik/login', (req, res) => {
+    const { username, ip, mac, device, comment, used, sisa, used_bytes } = req.body; if (!mac || !username) return res.status(400).send('Bad Request');
+    const cleanMac = mac.toUpperCase().replace(/:/g, ''); macHistory[cleanMac] = { mac, username, device_name: device || 'Unknown Device', last_login: dapatkanWaktuWIB().toISOString() }; saveMacHistory();
+    const key = `${username}_${mac.replace(/:/g, '')}`; const sekarangIso = dapatkanWaktuWIB().toISOString(); let kalkulasiBytes = used_bytes !== undefined ? parseInt(used_bytes) : parseTrafficStringToBytes(used);
+    db.devices[key] = { key, mac, username, ip: ip || '-', device_name: device || 'Unknown', identity: comment || "Hotspot", used_bytes: kalkulasiBytes, used: used || '0 MB', sisa_kuota: sisa || 'Unlimited', status: 'online', last_activity: sekarangIso, history: db.devices[key] ? db.devices[key].history : [] };
+    if (db.devices[key].history.length === 0 || db.devices[key].history[db.devices[key].history.length - 1].logout_time !== null) { db.devices[key].history.push({ login_time: sekarangIso, logout_time: null, ip: ip || '-' }); } queueSaveDb(); 
+    
+    writeSystemLog("MIKROTIK-TELEMETRY", "GAWAI-LOGIN-HOTSPOT", {
+        username: username,
+        mac_address: mac,
+        ip_address: ip || '-',
+        perangkat: device || 'Unknown',
+        identity: comment || 'Hotspot'
+    });
+    res.send('OK');
+});
+app.post('/api/mikrotik/logout', (req, res) => {
+    const { username, mac, used_bytes } = req.body; let targetKey = mac ? `${username}_${mac.replace(/:/g, '')}` : null;
+    if (targetKey && db.devices[targetKey]) { 
+        db.devices[targetKey].status = 'offline'; 
+        if (used_bytes !== undefined && used_bytes !== null) { let totalBytes = parseInt(used_bytes); db.devices[targetKey].used_bytes = totalBytes; db.devices[targetKey].used = totalBytes >= 1024*1024*1024 ? (totalBytes / (1024*1024*1024)).toFixed(2) + " GB" : (totalBytes / (1024*1024)).toFixed(2) + " MB"; } 
+        const lastIdx = db.devices[targetKey].history.length - 1; if (lastIdx >= 0 && !db.devices[targetKey].history[lastIdx].logout_time) { db.devices[targetKey].history[lastIdx].logout_time = dapatkanWaktuWIB().toISOString(); } 
+        queueSaveDb(); 
+        
+        writeSystemLog("MIKROTIK-TELEMETRY", "GAWAI-LOGOUT-HOTSPOT", {
+            username: username,
+            mac_address: mac,
+            total_terpakai: db.devices[targetKey].used
+        });
+    } 
+    res.send('OK');
+});
+
+app.post('/api/data/monitor', (req, res) => {
+    const { token } = req.body; if (!token || !accounts.tokens[token]) return res.status(403).json({ message: 'Akses ditolak' });
+    const session = accounts.tokens[token]; let rules = null; let expiredDate = null; if (session.role === 'customer') { const uData = accounts.customers[session.username]; if (uData) { rules = uData.allowedUsers || []; expiredDate = uData.expiredDate; } }
+    let devicesArr = Object.values(db.devices).map(d => { const vchLocal = [...permissions, ...pendingVouchers].find(p => p.name.toLowerCase() === d.username.toLowerCase()); return { ...d, createdBy: vchLocal ? vchLocal.createdBy : 'admin', kalkulasi_uptime: hitungTotalUptime(d.history, d.status) }; });
+    if (session.role === 'customer' && rules) { 
+        devicesArr = devicesArr.filter(d => {
+            if (d.createdBy === session.username) return true;
+            const namaUserLover = (d.username || '').toLowerCase();
+            const komentarLover = (d.identity || '').toLowerCase();
+            return rules.some(r => {
+                const ruleClean = String(r).toLowerCase().trim();
+                if (!ruleClean) return false;
+                return namaUserLover.includes(ruleClean) || komentarLover.includes(ruleClean);
+            });
+        }); 
+    }
+    res.json({ activeCount: devicesArr.filter(d => d.status === 'online').length, devices: devicesArr, expiredDate });
+});
+
+// ================= FINANCE PORTAL =================
+app.post('/api/payment/history', (req, res) => { const session = accounts.tokens[req.body.token]; if(!session) return res.status(403).json({success:false}); let filtered = (session.role === 'admin') ? payments : payments.filter(p => p.username === session.username); res.json({ success: true, data: [...filtered].reverse() }); });
+app.post('/api/customer/submit-payment', (req, res) => { 
+    const session = accounts.tokens[req.body.token]; if(!session) return res.status(403).json({success:false}); 
+    const payloadBayar = { id: crypto.randomBytes(8).toString('hex'), username: session.username, nominal: parseInt(req.body.nominal) || 0, catatan: req.body.catatan || '', buktiBase64: req.body.imageBase64, status: 'pending', durasiDisetujui: null, createdAt: dapatkanWaktuWIB().toISOString() };
+    payments.push(payloadBayar); savePayments(); 
+    writeSystemLog("FINANCE-PAYMENT", "CUSTOMER-SUBMIT-BUKTI-BAYAR", { id: payloadBayar.id, username: payloadBayar.username, nominal: payloadBayar.nominal });
+    res.json({ success: true, message: 'Sukses mengirim bukti transfer!' }); 
+});
+app.post('/api/admin/action-payment', async (req, res) => {
+    const { paymentId, action, tipeDurasi, jumlahDurasi } = req.body; const idx = payments.findIndex(p => p.id === paymentId); if (idx === -1) return res.json({ success: false }); const trx = payments[idx]; if (action === 'reject') { trx.status = 'rejected'; savePayments(); writeSystemLog("FINANCE-PAYMENT", "ADMIN-REJECT-PEMBAYARAN", { target_id: paymentId, customer: trx.username }); return res.json({ success: true }); }
+    if (action === 'approve') { const cTarget = trx.username; let msTambahan = 0; if (tipeDurasi === 'hari') msTambahan = parseInt(jumlahDurasi) * 24 * 60 * 60 * 1000; let tglAcuan = (accounts.customers[cTarget].expiredDate && accounts.customers[cTarget].expiredDate !== "Unlimited" && new Date(accounts.customers[cTarget].expiredDate) > dapatkanWaktuWIB()) ? new Date(accounts.customers[cTarget].expiredDate) : dapatkanWaktuWIB(); accounts.customers[cTarget].expiredDate = new Date(tglAcuan.getTime() + msTambahan).toISOString(); saveAccounts(); trx.status = 'approved'; trx.durasiDisetujui = `${jumlahDurasi} ${tipeDurasi}`; savePayments(); const arsipVoucher = permissions.filter(v => v.createdBy === cTarget); for (let vch of arsipVoucher) { executionQueue.push({ action: 'enable', name: vch.name }); let pIdx = permissions.findIndex(p => p.name === vch.name); if (pIdx !== -1) permissions[pIdx].statusLock = 'active'; } savePermissions(); 
+        writeSystemLog("FINANCE-PAYMENT", "ADMIN-APPROVE-PEMBAYARAN", { target_id: paymentId, customer: cTarget, tambahan_waktu: trx.durasiDisetujui });
+        return res.json({ success: true }); 
+    }
+});
+app.post('/api/payment/delete', (req, res) => {
+    const { token, paymentId } = req.body; const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    const targetTrx = payments.find(p => p.id === paymentId); if (!targetTrx) return res.json({ success: false, message: 'Data tidak ditemukan.' });
+    payments = payments.filter(p => p.id !== paymentId); savePayments();
+    writeSystemLog("FINANCE-PAYMENT", "ADMIN-DELETE-PEMBUKUAN-TRX", { id_transaksi: paymentId, username_customer: targetTrx.username, nominal_dihapus: targetTrx.nominal, status_terakhir: targetTrx.status });
+    res.json({ success: true, message: 'Riwayat data pembukuan transaksi berhasil dibersihkan!' });
+});
+
+// ================= MANAJEMEN AKUN CUSTOMER WEB =================
+app.post('/api/admin/create-user', async (req, res) => { 
+    const { username, password, email, allowedUsers, expiredDate, oldUsername, allowedProfiles, maxUserLimit, hargaPerBulan, waktuTungguNilai, waktuTungguSatuan } = req.body; 
+    if (oldUsername && oldUsername !== username) delete accounts.customers[oldUsername]; 
+    let finalExpired = expiredDate ? expiredDate : "Unlimited"; 
+    
+    let processedRules = [];
+    if (allowedUsers) {
+        if (Array.isArray(allowedUsers)) { processedRules = allowedUsers.map(s => String(s).trim()); } 
+        else { processedRules = String(allowedUsers).split(',').map(s => String(s).trim()).filter(s => s.length > 0); }
+    }
+
+    accounts.customers[username] = { password, email: email || "", allowedUsers: processedRules, expiredDate: finalExpired, allowedProfiles: allowedProfiles ? String(allowedProfiles).split(',').map(s=>s.trim()) : ['default'], maxUserLimit: maxUserLimit ? parseInt(maxUserLimit) : 5, hargaPerBulan: hargaPerBulan ? parseInt(hargaPerBulan) : 0, waktuTungguNilai: waktuTungguNilai || "60", waktuTungguSatuan: waktuTungguSatuan || "menit" }; 
+    saveAccounts(); 
+    
+    writeSystemLog("ADMIN-MANAGE-CUSTOMER", "CUSTOMER-SAVED-OR-UPDATED", { customer_username: username, max_limit: maxUserLimit, penanda: processedRules });
+    res.json({ success: true }); 
+});
+
+app.post('/api/admin/delete-user', (req, res) => {
+    const { username } = req.body;
+    if (!username || !accounts.customers[username]) {
+        return res.json({ success: false, message: 'Gagal! Data customer tidak ditemukan di database.' });
+    }
+    const dataCustomerLama = accounts.customers[username];
+    delete accounts.customers[username];
+    saveAccounts();
+
+    permissions = permissions.filter(p => p.createdBy !== username);
+    pendingVouchers = pendingVouchers.filter(pv => pv.createdBy !== username);
+    savePermissions();
+    savePendingVouchers();
+
+    writeSystemLog("ADMIN-MANAGE-CUSTOMER", "CUSTOMER-DELETED-PERMANENT", {
+        customer_yang_dihapus: username,
+        email_terakhir: dataCustomerLama.email || '-',
+        penanda_komen_lama: dataCustomerLama.allowedUsers || []
+    });
+
+    res.json({ success: true, message: `Sukses menghapus customer "${username}" beserta seluruh jatah datanya!` });
+});
+
+// ================= ENDPOINT KICK DINAMIS (WEB & TELEGRAM) =================
+app.post('/api/admin/kick-single-device', (req, res) => { 
+    const { token, key } = req.body; 
+    const targetDevice = db.devices[key]; 
+    if (targetDevice && targetDevice.username) { 
+        executionQueue.push({ action: 'kick', name: targetDevice.username, reason: 'MANUAL-WEB' }); 
+        return res.json({ success: true, message: "Masuk antrean kick!" }); 
+    } 
+    res.json({ success: false, message: "Perangkat tidak ditemukan." }); 
+});
+
+app.post('/api/data/monitor/disconnect', (req, res) => {
+    const { username, key } = req.body;
+    let targetUsername = username;
+
+    if (key && db.devices[key]) {
+        targetUsername = db.devices[key].username;
+    }
+
+    if (targetUsername) {
+        executionQueue.push({ action: 'kick', name: targetUsername, reason: 'TELEGRAM-BOT-TRIGGER' });
+        return res.json({ 
+            success: true, 
+            message: `User ${targetUsername} berhasil masuk antrean kick!` 
+        });
+    }
+
+    return res.status(400).json({ success: false, message: "Gagal! Username tidak valid." });
+});
+
+app.post('/api/admin/get-users', (req, res) => res.json(accounts.customers));
+app.post('/api/admin/get-mac-history', (req, res) => { const { token } = req.body; if (!token || !accounts.tokens[token] || accounts.tokens[token].role !== 'admin') return res.status(403).json({ success: false }); res.json({ success: true, history: Object.values(macHistory) }); });
+app.post('/api/admin/delete-single-device', (req, res) => { delete db.devices[req.body.key]; queueSaveDb(); res.json({ success: true, message: "Card dibersihkan!" }); });
+app.post('/api/auth/status', (req, res) => { const session = accounts.tokens[req.body.token]; if (!session) return res.status(401).json({ role: 'guest' }); if (session.role === 'admin') return res.json({ role: 'admin', username: 'admin' }); const uData = accounts.customers[session.username]; let isExpired = false; if (uData && uData.expiredDate && uData.expiredDate !== "Unlimited") { isExpired = dapatkanWaktuWIB() > new Date(uData.expiredDate); } return res.json({ role: 'customer', username: session.username, ...uData, status: isExpired ? 'expired' : 'active' }); });
+
+app.post('/api/auth/update-password', (req, res) => {
+    const { token, oldPassword, newPassword } = req.body;
+    const session = accounts.tokens[token];
+    if (!session) return res.status(403).json({ success: false, message: 'Sesi kedaluwarsa!' });
+
+    if (session.role === 'admin') {
+        if (accounts.adminAuth.password !== oldPassword) return res.status(403).json({ success: false, message: 'Password lama Admin salah!' });
+        accounts.adminAuth.password = newPassword;
+    } else {
+        const uData = accounts.customers[session.username];
+        if (!uData || uData.password !== oldPassword) return res.status(403).json({ success: false, message: 'Password lama Anda salah!' });
+        uData.password = newPassword;
+    }
+    saveAccounts();
+    writeSystemLog("SECURITY-AUTH", "PASSWORD-CHANGED-SUCCESS", { role: session.role, account: session.username });
+    res.json({ success: true, message: 'Password panel web berhasil diperbarui!' });
+});
+
+app.post('/api/auth/login', (req, res) => { 
+    const { username, password } = req.body; const secureToken = crypto.randomBytes(32).toString('hex'); 
+    if (username === 'admin' && password === accounts.adminAuth.password) { accounts.tokens[secureToken] = { role: 'admin', username: 'admin' }; return res.json({ success: true, role: 'admin', token: secureToken }); } 
+    if (accounts.customers[username] && accounts.customers[username].password === password) { accounts.tokens[secureToken] = { role: 'customer', username }; return res.json({ success: true, role: 'customer', token: secureToken }); } 
+    res.status(401).json({ success: false }); 
+});
+
+app.listen(PORT, '0.0.0.0', () => console.log(`Hesya Secure Engine running on port ${PORT}`));

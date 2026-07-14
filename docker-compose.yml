@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  hs-super-app:
+    build: .
+    container_name: hs-super-app
+    ports:
+      - "3003:3003"
+    volumes:
+      - ./data:/app/data
+      - ./public/qrcodes:/app/public/qrcodes
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - TZ=Asia/Jakarta
+    restart: always
+
+  # LAYANAN BOT LOG (Port Luar & Dalam Konsisten 3009)
+  hesya-log-bot:
+    build: .
+    container_name: hesya-log-bot
+    command: node log_bot_server.js
+    ports:
+      - "3009:3009" # PORT HOST 3009 -> PORT CONTAINER 3009
+    volumes:
+      - ./data:/app/data
+    environment:
+      - TZ=Asia/Jakarta
+    restart: always

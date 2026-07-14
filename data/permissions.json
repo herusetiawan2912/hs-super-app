@@ -1,0 +1,233 @@
+[
+  {
+    "id": "d8651b8bda0b17df",
+    "createdBy": "IOT",
+    "name": "10:5A:17:8E:53:66",
+    "password": "10:5A:17:8E:53:66",
+    "profile": "IOT",
+    "comment": "IOT | Smart Breaker",
+    "createdAt": "2026-06-24T09:30:41.794Z",
+    "status": "approved"
+  },
+  {
+    "id": "1d0d7dc347035ba9",
+    "createdBy": "IOT",
+    "name": "6C:1C:71:2E:A7:CA",
+    "password": "6C:1C:71:2E:A7:CA",
+    "profile": "IOT",
+    "comment": "IOT | NVR",
+    "createdAt": "2026-06-24T09:32:51.627Z",
+    "status": "approved"
+  },
+  {
+    "id": "eb2dcd7267344061",
+    "createdBy": "IOT",
+    "name": "A8:BB:50:B0:E0:B0",
+    "password": "A8:BB:50:B0:E0:B0",
+    "profile": "IOT",
+    "comment": "IOT | Philipps RGB",
+    "createdAt": "2026-06-24T09:34:44.286Z",
+    "status": "approved"
+  },
+  {
+    "id": "c02e9eb167868182",
+    "createdBy": "IOT",
+    "name": "FC:3C:D7:10:D1:AB",
+    "password": "FC:3C:D7:10:D1:AB",
+    "profile": "IOT",
+    "comment": "IOT | Smart IR",
+    "createdAt": "2026-06-24T09:36:17.275Z",
+    "status": "approved"
+  },
+  {
+    "id": "74e85b3cffe3487c",
+    "createdBy": "Rozy",
+    "name": "E4:AA:E4:16:2C:DB",
+    "password": "E4:AA:E4:16:2C:DB",
+    "profile": "PPP",
+    "comment": "@Rozi_071 | Rozy",
+    "createdAt": "2026-06-24T10:00:09.272Z",
+    "status": "approved"
+  },
+  {
+    "id": "91c7c1b558bbddcf",
+    "createdBy": "Rozy",
+    "name": "88:D5:0C:24:6D:37",
+    "password": "88:D5:0C:24:6D:37",
+    "profile": "PPP",
+    "comment": "@Rozi_071 | Bapakz",
+    "createdAt": "2026-06-24T10:00:24.144Z",
+    "status": "approved"
+  },
+  {
+    "id": "0a09b992eafba812",
+    "createdBy": "Rozy",
+    "name": "38:8A:BE:08:84:4B",
+    "password": "38:8A:BE:08:84:4B",
+    "profile": "PPP",
+    "comment": "@Rozi_071 | Mbakz",
+    "createdAt": "2026-06-24T12:48:41.135Z",
+    "status": "approved"
+  },
+  {
+    "id": "397513bf439e59d8",
+    "createdBy": "Heru",
+    "name": "04:C8:07:95:96:BC",
+    "password": "04:C8:07:95:96:BC",
+    "profile": "Family",
+    "comment": "Family Account | Ibuk",
+    "createdAt": "2026-06-25T00:52:00.902Z",
+    "status": "approved",
+    "statusLock": "active"
+  },
+  {
+    "id": "6908d86ea879e7dd",
+    "createdBy": "Heru",
+    "name": "68:BF:C4:7D:E4:A8",
+    "password": "68:BF:C4:7D:E4:A8",
+    "profile": "Family",
+    "comment": "Family Account | Satoli",
+    "createdAt": "2026-06-25T06:57:28.223Z",
+    "status": "approved",
+    "statusLock": "active"
+  },
+  {
+    "id": "157dff33abfbafb5",
+    "createdBy": "Rozy",
+    "name": "8C:AA:CE:39:0A:12",
+    "password": "8C:AA:CE:39:0A:12",
+    "profile": "PPP",
+    "comment": "@Rozi_071 | Masz",
+    "createdAt": "2026-06-25T08:55:32.078Z",
+    "status": "approved"
+  },
+  {
+    "id": "83bb5703e6e1e390",
+    "createdBy": "Heru",
+    "name": "9C:6B:00:10:A4:8C",
+    "password": "9C:6B:00:10:A4:8C",
+    "profile": "Family",
+    "comment": "Family Account | Heru PC",
+    "createdAt": "2026-06-25T15:15:24.077Z",
+    "status": "approved",
+    "statusLock": "active"
+  },
+  {
+    "id": "3fb896492f3f123f",
+    "createdBy": "IOT",
+    "name": "F4:B1:9C:BB:C1:45",
+    "password": "F4:B1:9C:BB:C1:45",
+    "profile": "IOT",
+    "comment": "IOT | CCTV",
+    "createdAt": "2026-06-28T12:49:00.871Z",
+    "status": "approved"
+  },
+  {
+    "id": "6f8b7b152eb6397f",
+    "createdBy": "IOT",
+    "name": "40:9C:A7:C8:F9:9F",
+    "password": "40:9C:A7:C8:F9:9F",
+    "profile": "IOT",
+    "comment": "IOT | CCTV",
+    "createdAt": "2026-06-28T12:49:10.615Z",
+    "status": "approved"
+  },
+  {
+    "id": "15dbf4091fbbc873",
+    "createdBy": "IOT",
+    "name": "6C:F2:D8:9A:82:17",
+    "password": "6C:F2:D8:9A:82:17",
+    "profile": "IOT",
+    "comment": "IOT | Printer",
+    "createdAt": "2026-06-30T11:37:54.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "0d0231a62fe3f8b5",
+    "createdBy": "Rozy",
+    "name": "Mak",
+    "password": "Mak",
+    "profile": "PPP",
+    "comment": "@Rozi_071 | Mak e Rozy",
+    "statusLock": "active",
+    "createdAt": "2026-07-09T08:57:34.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "dc7724ab71f5b2e4",
+    "createdBy": "Pentin",
+    "name": "Pentin N9",
+    "password": "thewordinyourhand",
+    "profile": "Family",
+    "comment": "Family Account Pentin | Redmi Note 9",
+    "statusLock": "active",
+    "createdAt": "2026-07-09T18:17:48.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "c7fd60ccecad1eef",
+    "createdBy": "Pentin",
+    "name": "Pentin SMA20",
+    "password": "TheWorldInYourHand",
+    "profile": "Family",
+    "comment": "Family Account Pentin | Samsung A20",
+    "statusLock": "active",
+    "createdAt": "2026-07-09T18:18:37.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "8d67ddc1b9edd40c",
+    "createdBy": "Pentin",
+    "name": "Pentin IP",
+    "password": "Thewordinyourhand",
+    "profile": "Family",
+    "comment": "Family Account Pentin | iPhone 11",
+    "statusLock": "active",
+    "createdAt": "2026-07-09T18:18:52.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "17a7967884e375e2",
+    "createdBy": "Heru",
+    "name": "Heru",
+    "password": "020820",
+    "profile": "Family",
+    "comment": "Family Account | Heru",
+    "statusLock": "active",
+    "createdAt": "2026-07-10T02:14:43.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "0a662f8040bd084e",
+    "createdBy": "Heru",
+    "name": "Heru S",
+    "password": "020820",
+    "profile": "Family",
+    "comment": "Family Account | Heru S",
+    "statusLock": "active",
+    "createdAt": "2026-07-11T05:19:30.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "fafeb5f8abdb4944",
+    "createdBy": "2",
+    "name": "P",
+    "password": "P",
+    "profile": "PPP",
+    "comment": "IOT | Tts",
+    "statusLock": "active",
+    "createdAt": "2026-07-13T23:29:31.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "f45b2fb25597f6b4",
+    "createdBy": "2",
+    "name": "U",
+    "password": "U",
+    "profile": "PPP",
+    "comment": "IOT | Hhh",
+    "statusLock": "active",
+    "createdAt": "2026-07-13T23:29:46.000Z",
+    "status": "approved"
+  }
+]
