@@ -1,6 +1,6 @@
 FROM node:18-alpine
 WORKDIR /app
-RUN apk add --no-cache util-linux
+RUN apk add --no-cache util-linux python3
 COPY package*.json ./
 RUN npm install
 COPY . .

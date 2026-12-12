@@ -11,6 +11,22 @@
     "019eb21fb7df4b0de56f3bbd2e0eb1a793a883d97ba1633f2b8404cc74b99fae": {
       "role": "customer",
       "username": "trial"
+    },
+    "0625cc66eadcd365ba15738fc6ef860d71db102036960f9d8531cb746bfee99f": {
+      "role": "admin",
+      "username": "admin"
+    },
+    "774cf59fded7f76f72450d0a883588e29a8fb41c7e15f3b3e8d98e723f0f047b": {
+      "role": "customer",
+      "username": "trial"
+    },
+    "b2f30ec5d0e1992667dc204673756a25a48ed0756151ca5710464b05ddff7345": {
+      "role": "admin",
+      "username": "admin"
+    },
+    "c491fa3933d92ec00cce3ed8e9ad61f9a57ba00b3569eda2a9f140e67d8ea4f1": {
+      "role": "customer",
+      "username": "trial"
     }
   },
   "adminAuth": {

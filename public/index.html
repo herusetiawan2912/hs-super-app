@@ -17,6 +17,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/vendor/xterm/xterm/css/xterm.css">
+    <script src="/vendor/xterm/xterm/lib/xterm.js"></script>
+    <script src="/vendor/xterm/addon-fit/lib/addon-fit.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -576,6 +579,10 @@
                     <i class="fa-solid fa-users text-xs"></i>
                     <span>Pelanggan</span>
                 </button>
+                <button type="button" onclick="switchTab('terminal')" id="nav-terminal" class="nav-item admin-only hidden px-3.5 py-1.5 rounded-xl text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-2">
+                    <i class="fa-solid fa-terminal text-xs"></i>
+                    <span>Terminal</span>
+                </button>
             </nav>
 
             <!-- Zone 3: Compact Utility & Action Cluster -->
@@ -728,6 +735,9 @@
                                     <span id="dockerVersionText" class="font-mono font-semibold text-slate-900">Memeriksa...</span>
                                 </div>
                             </div>
+                            <button type="button" onclick="switchTab('terminal')" class="px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-xl hover:bg-blue-600 hover:text-white transition-colors whitespace-nowrap shrink-0">
+                                <i class="fa-solid fa-terminal mr-1"></i>Terminal
+                            </button>
                             <button type="button" onclick="fetchHostMetrics(true)" id="btnRefreshHostMetrics" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shrink-0 shadow-xs">
                                 <i class="fa-solid fa-rotate mr-1"></i>Segarkan Host
                             </button>
@@ -872,12 +882,25 @@
                     </div>
 
                     <div class="liquid-glass rounded-[24px] overflow-hidden">
-                        <div class="px-5 py-3.5 border-b border-slate-900/8 flex flex-wrap items-center justify-between gap-2">
+                        <div class="px-5 py-3.5 border-b border-slate-900/8 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                             <div>
-                                <h3 class="text-sm font-semibold text-slate-900">Aplikasi Docker yang Berjalan</h3>
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <h3 class="text-sm font-semibold text-slate-900">Aplikasi Docker yang Berjalan</h3>
+                                    <span id="dockerRunningRatio" class="text-xs font-mono font-semibold text-emerald-700 tabular-nums">0 / 0 Aktif</span>
+                                </div>
                                 <p id="dockerSummarySubtitle" class="text-xs text-slate-500 mt-0.5 tabular-nums">Memuat daftar container Docker...</p>
                             </div>
-                            <span id="dockerRunningRatio" class="text-xs font-mono font-semibold text-emerald-700 tabular-nums">0 / 0 Aktif</span>
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <button type="button" id="btnToggleDockerImages" onclick="toggleDockerUnusedImages()" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs">
+                                    <i class="fa-solid fa-layer-group mr-1 text-blue-600"></i>Sisa Image (<span id="dockerUnusedImageCount">0</span>)
+                                </button>
+                                <button type="button" id="btnPruneStoppedContainers" onclick="confirmDockerCleanup('containers')" class="px-3 py-1.5 text-xs font-semibold text-amber-800 bg-amber-500/12 border border-amber-500/25 rounded-xl hover:bg-amber-500 hover:text-white transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed">
+                                    <i class="fa-solid fa-trash-can mr-1"></i>Hapus Container Mati
+                                </button>
+                                <button type="button" id="btnPruneUnusedImages" onclick="confirmDockerCleanup('images')" class="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-500/12 border border-red-500/25 rounded-xl hover:bg-red-600 hover:text-white transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed">
+                                    <i class="fa-solid fa-broom mr-1"></i>Hapus Sisa Image
+                                </button>
+                            </div>
                         </div>
                         <div class="overflow-x-auto">
                             <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
@@ -896,11 +919,38 @@
                                 </tbody>
                             </table>
                         </div>
+                        <div id="dockerUnusedImagesPanel" class="hidden border-t border-slate-900/8 bg-white/30">
+                            <div class="px-5 py-3 border-b border-slate-900/8 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h4 class="text-xs font-semibold text-slate-900">Sisa Docker Images (Container Tidak Aktif / Tak Terpakai)</h4>
+                                    <p id="dockerImagesSummary" class="text-[11px] text-slate-500 mt-0.5 tabular-nums">Memuat daftar image Docker...</p>
+                                </div>
+                                <button type="button" id="btnPruneAllDocker" onclick="confirmDockerCleanup('all')" class="px-3 py-1.5 text-[11px] font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
+                                    <i class="fa-solid fa-dumpster-fire mr-1"></i>Bersihkan Container Mati + Sisa Image
+                                </button>
+                            </div>
+                            <div class="overflow-x-auto max-h-[260px]">
+                                <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
+                                    <thead>
+                                        <tr class="bg-white/40 text-slate-600 font-semibold">
+                                            <th class="py-2.5 px-4">Repository : Tag</th>
+                                            <th class="py-2.5 px-4">Image ID</th>
+                                            <th class="py-2.5 px-4">Ukuran</th>
+                                            <th class="py-2.5 px-4">Status Pemakaian</th>
+                                            <th class="py-2.5 px-4 text-right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dockerImagesTableBody" class="divide-y divide-slate-900/5 tabular-nums">
+                                        <tr><td colspan="5" class="py-4 px-4 text-center text-slate-400">Tidak ada data image.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Host Cron Jobs List -->
                     <div class="liquid-glass rounded-[24px] overflow-hidden">
-                        <div class="px-5 py-3.5 border-b border-slate-900/8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="px-5 py-3.5 border-b border-slate-900/8 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                             <div>
                                 <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
                                     <i class="fa-regular fa-calendar-check text-blue-600 text-xs"></i>
@@ -908,14 +958,59 @@
                                 </h3>
                                 <p id="cronSummarySubtitle" class="text-xs text-slate-500 mt-0.5 tabular-nums">Memuat jadwal cron sistem...</p>
                             </div>
-                            <div class="flex items-center gap-2 w-full sm:w-auto">
-                                <div class="relative flex-1 sm:w-56">
+                            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                                <div class="relative flex-1 sm:w-52">
                                     <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[11px]"></i>
                                     <input type="text" id="cronSearchInput" oninput="renderHostCronTable()" placeholder="Filter perintah atau sumber..." class="liquid-input w-full rounded-xl pl-8 pr-3 py-1.5 text-xs outline-none">
                                 </div>
+                                <button type="button" onclick="toggleAddCronForm()" id="btnToggleAddCron" class="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs">
+                                    <i class="fa-solid fa-plus mr-1"></i>Tambah Cron
+                                </button>
                                 <button type="button" onclick="fetchHostCronJobs(true)" id="btnRefreshCron" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shrink-0 shadow-xs">
                                     <i class="fa-solid fa-rotate mr-1"></i>Muat Ulang
                                 </button>
+                            </div>
+                        </div>
+                        <div id="addCronFormPanel" class="hidden border-b border-slate-900/8 bg-white/35 px-5 py-4 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h4 class="text-xs font-semibold text-slate-900">Tambah Entri Crontab Baru (Debian 13)</h4>
+                                <button type="button" onclick="toggleAddCronForm(false)" class="text-xs text-slate-500 hover:text-slate-800">Tutup</button>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                                <div class="lg:col-span-3">
+                                    <label for="newCronPreset" class="block text-[11px] font-semibold text-slate-600 mb-1">Preset Jadwal</label>
+                                    <select id="newCronPreset" onchange="applyCronSchedulePreset()" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
+                                        <option value="">-- Pilih Preset / Kustom --</option>
+                                        <option value="*/5 * * * *">Setiap 5 menit (*/5 * * * *)</option>
+                                        <option value="*/15 * * * *">Setiap 15 menit (*/15 * * * *)</option>
+                                        <option value="@hourly">Setiap jam (@hourly)</option>
+                                        <option value="0 3 * * *">Harian jam 03:00 (0 3 * * *)</option>
+                                        <option value="@daily">Harian 00:00 (@daily)</option>
+                                        <option value="@weekly">Mingguan (@weekly)</option>
+                                        <option value="@reboot">Saat server menyala (@reboot)</option>
+                                    </select>
+                                </div>
+                                <div class="lg:col-span-2">
+                                    <label for="newCronSchedule" class="block text-[11px] font-semibold text-slate-600 mb-1">Jadwal Cron</label>
+                                    <input type="text" id="newCronSchedule" placeholder="0 3 * * *" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono outline-none">
+                                </div>
+                                <div class="lg:col-span-2">
+                                    <label for="newCronUser" class="block text-[11px] font-semibold text-slate-600 mb-1">User Linux</label>
+                                    <input type="text" id="newCronUser" value="root" placeholder="root" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono outline-none">
+                                </div>
+                                <div class="lg:col-span-5">
+                                    <label for="newCronCommand" class="block text-[11px] font-semibold text-slate-600 mb-1">Perintah / Script</label>
+                                    <input type="text" id="newCronCommand" placeholder="/usr/bin/docker image prune -af" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono outline-none">
+                                </div>
+                            </div>
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                <input type="text" id="newCronComment" placeholder="Catatan opsional (mis. Bersih Docker harian)" class="liquid-input flex-1 rounded-xl px-3 py-1.5 text-xs outline-none">
+                                <div class="flex items-center justify-end gap-2 shrink-0">
+                                    <button type="button" onclick="toggleAddCronForm(false)" class="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors">Batal</button>
+                                    <button type="button" id="btnSubmitAddCron" onclick="submitAddCronJob()" class="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors shadow-xs">
+                                        <i class="fa-solid fa-floppy-disk mr-1"></i>Simpan Cron Job
+                                    </button>
+                                </div>
                             </div>
                         </div>
                         <div class="overflow-x-auto max-h-[340px]">
@@ -925,7 +1020,7 @@
                                         <th class="py-3 px-4">Jadwal</th>
                                         <th class="py-3 px-4">User</th>
                                         <th class="py-3 px-4">Perintah / Script</th>
-                                        <th class="py-3 px-4 text-right">Sumber</th>
+                                        <th class="py-3 px-4 text-right">Sumber / Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="cronJobsTableBody" class="divide-y divide-slate-900/5 tabular-nums">
@@ -1246,7 +1341,96 @@
                     </div>
                 </div>
 
-                <!-- TAB 4: AKUN PELANGGAN BERAKHIR -->
+                <!-- TAB 4: TERMINAL REMOTE DEBIAN 13 (ADMIN ONLY) -->
+                <div id="content-terminal" class="tab-content hidden space-y-3.5">
+                    <div class="liquid-glass rounded-[24px] p-4 sm:p-5 space-y-3.5">
+                        <!-- Terminal Header -->
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-900/8 pb-3.5">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-10 h-10 rounded-2xl bg-slate-900 text-emerald-400 border border-slate-700 flex items-center justify-center shrink-0 shadow-xs">
+                                    <i class="fa-solid fa-terminal text-sm"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="text-sm font-bold text-slate-900">Terminal Remote Debian 13</h3>
+                                        <span id="terminalStatusBadge" class="text-[11px] font-mono font-semibold text-slate-500">Siap Menghubungkan</span>
+                                    </div>
+                                    <p id="terminalHostTargetLabel" class="text-xs text-slate-500 mt-0.5 truncate">Akses shell langsung tanpa ZeroTier atau SSH eksternal</p>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <div class="inline-flex items-center rounded-xl bg-white/75 border border-white/90 overflow-hidden shadow-xs">
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="adjustTerminalFont(-1)" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 hover:bg-white" title="Perkecil Font Terminal">A-</button>
+                                    <span id="terminalFontSizeLabel" class="px-2 text-[11px] font-mono text-slate-500 border-x border-slate-900/10">13px</span>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="adjustTerminalFont(1)" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 hover:bg-white" title="Perbesar Font Terminal">A+</button>
+                                </div>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="clearTerminalScreen()" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs">
+                                    <i class="fa-solid fa-eraser mr-1"></i>Bersihkan
+                                </button>
+                                <button type="button" id="btnReconnectTerminal" onmousedown="event.preventDefault()" onclick="connectRemoteTerminal(true)" class="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
+                                    <i class="fa-solid fa-plug-circle-bolt mr-1"></i>Hubungkan Ulang
+                                </button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="disconnectRemoteTerminal(true)" class="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-500/12 border border-red-500/25 rounded-xl hover:bg-red-600 hover:text-white transition-colors whitespace-nowrap">
+                                    <i class="fa-solid fa-power-off mr-1"></i>Putuskan
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Quick Control Keys & Shortcuts Toolbar (Nano, Ctrl+X, Y, N, Arrows, Sticky CTRL) -->
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" id="btnStickyCtrl" onmousedown="event.preventDefault()" onclick="toggleStickyCtrl()" class="px-2.5 py-1.5 text-xs font-mono font-bold text-slate-700 bg-white/80 border border-slate-300/80 rounded-xl hover:bg-white transition-colors shadow-xs" title="Tekan lalu ketik huruf di keyboard HP untuk kirim Ctrl+huruf">CTRL</button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x18')" class="px-2.5 py-1.5 text-xs font-mono font-bold text-amber-800 bg-amber-500/15 border border-amber-500/30 rounded-xl hover:bg-amber-500 hover:text-white transition-colors" title="Keluar Nano / Exit (Ctrl+X)">Ctrl+X</button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x0f')" class="px-2.5 py-1.5 text-xs font-mono font-bold text-emerald-700 bg-emerald-500/12 border border-emerald-500/25 rounded-xl hover:bg-emerald-600 hover:text-white transition-colors" title="Simpan File di Nano (Ctrl+O)">Ctrl+O</button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x03')" class="px-2.5 py-1.5 text-xs font-mono font-bold text-red-700 bg-red-500/12 border border-red-500/25 rounded-xl hover:bg-red-600 hover:text-white transition-colors" title="Hentikan Proses (Ctrl+C)">Ctrl+C</button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1a')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Jeda Proses (Ctrl+Z)">Ctrl+Z</button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x04')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="End of File / Tutup Shell (Ctrl+D)">Ctrl+D</button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x0c')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Bersihkan Layar (Ctrl+L)">Ctrl+L</button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x17')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Cari di Nano (Ctrl+W)">Ctrl+W</button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x0b')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Potong Baris di Nano (Ctrl+K)">Ctrl+K</button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x15')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Tempel Baris di Nano (Ctrl+U)">Ctrl+U</button>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('y')" class="px-3 py-1.5 text-xs font-mono font-bold text-emerald-700 bg-emerald-500/12 border border-emerald-500/30 rounded-xl hover:bg-emerald-600 hover:text-white transition-colors" title="Kirim huruf Y (Yes)">Y</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('n')" class="px-3 py-1.5 text-xs font-mono font-bold text-red-700 bg-red-500/12 border border-red-500/30 rounded-xl hover:bg-red-600 hover:text-white transition-colors" title="Kirim huruf N (No)">N</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\r')" class="px-3 py-1.5 text-xs font-mono font-bold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-xl hover:bg-blue-600 hover:text-white transition-colors" title="Tombol Enter">Enter ↵</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\t')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Auto-complete Tab">Tab ⇥</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Tombol Escape">Esc</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[A')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Panah Atas (Riwayat Perintah)">↑</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[B')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Panah Bawah">↓</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[D')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Panah Kiri">←</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[C')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Panah Kanan">→</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('/')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs">/</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('|')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs">|</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('-')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs">-</button>
+                                </div>
+
+                                <div class="flex items-center gap-1.5 w-full sm:w-auto">
+                                    <select id="terminalSnippetSelect" class="liquid-input flex-1 sm:w-56 rounded-xl px-2.5 py-1.5 text-xs font-mono outline-none">
+                                        <option value="">-- Perintah Cepat Debian --</option>
+                                        <option value="uname -a && cat /etc/os-release">Cek Versi Debian & Kernel</option>
+                                        <option value="docker ps -a">docker ps -a</option>
+                                        <option value="df -h && free -h">df -h &amp;&amp; free -h</option>
+                                        <option value="top">Monitor Proses (top)</option>
+                                        <option value="cpupower frequency-info">cpupower frequency-info</option>
+                                        <option value="crontab -l">crontab -l</option>
+                                        <option value="nano ">nano (edit file...)</option>
+                                        <option value="sudo apt update">sudo apt update</option>
+                                    </select>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="insertTerminalSnippet()" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/80 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs">Sisipkan</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Interactive xterm.js Canvas -->
+                        <div class="rounded-[20px] bg-[#0B1120] border border-slate-800/90 shadow-inner overflow-hidden">
+                            <div id="terminalViewport" class="w-full h-[55vh] min-h-[360px] sm:h-[62vh] p-2"></div>
+                        </div>
+                    </div>
+                </div>
             </main>
         </div>
 
@@ -1272,6 +1456,10 @@
                 <i class="fa-solid fa-users text-[13px]"></i>
                 <span class="text-[10px] font-semibold truncate">Akun</span>
             </button>
+            <button type="button" onclick="switchTab('terminal')" id="tab-terminal" class="mobile-nav-item admin-only hidden flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
+                <i class="fa-solid fa-terminal text-[13px]"></i>
+                <span class="text-[10px] font-semibold truncate">Term</span>
+            </button>
         </nav>
     </div>
 
@@ -1294,7 +1482,8 @@
             'monitor': 'Monitor Perangkat',
             'users': 'Pelanggan Web',
             'user-manager': 'Manajemen Voucher',
-            'pembayaran-portal': 'Portal Pembayaran'
+            'pembayaran-portal': 'Portal Pembayaran',
+            'terminal': 'Terminal Remote Debian 13'
         };
 
         function el(id) { return document.getElementById(id); }
@@ -1510,6 +1699,7 @@
         function submitLogout() {
             localStorage.removeItem('hs_secure_session_token');
             if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+            if (typeof disconnectRemoteTerminal === 'function') disconnectRemoteTerminal(false);
             userRole = 'guest';
             currentUsername = '';
             hideEl('appShell');
@@ -2517,6 +2707,7 @@
 
                 if (h.docker) {
                     const dk = h.docker;
+                    lastDockerTelemetry = dk;
                     if (el('dockerVersionText')) {
                         el('dockerVersionText').textContent = dk.available
                             ? `v${dk.version}${dk.apiVersion ? ` (API ${dk.apiVersion})` : ''}`
@@ -2528,10 +2719,26 @@
                             : 'Socket Offline';
                     }
                     if (el('dockerSummarySubtitle')) {
+                        const unusedCount = Number(dk.unusedImagesCount) || 0;
+                        const stoppedRefCount = Number(dk.stoppedRefImagesCount) || 0;
+                        const totalInactiveImgs = unusedCount + stoppedRefCount;
+                        const unusedMb = formatStorageGigabytes((Number(dk.unusedImagesBytes) || 0) + (Number(dk.stoppedRefImagesBytes) || 0));
                         el('dockerSummarySubtitle').textContent = dk.available
-                            ? `Daftar container dari ${dk.source === 'docker.sock' ? 'Docker Socket Host' : 'Docker CLI'}`
+                            ? `${dk.source === 'docker.sock' ? 'Docker Socket Host' : 'Docker CLI'} · ${dk.stoppedCount || 0} container mati · ${totalInactiveImgs} sisa image (${unusedMb})`
                             : (dk.reason || 'Docker socket belum terpasang pada host ini.');
                     }
+
+                    const btnPruneCont = el('btnPruneStoppedContainers');
+                    const btnPruneImgs = el('btnPruneUnusedImages');
+                    const imgBadgeCount = el('dockerUnusedImageCount');
+                    const inactiveImageList = Array.isArray(dk.images)
+                        ? dk.images.filter(i => i.status !== 'active')
+                        : [];
+                    if (imgBadgeCount) imgBadgeCount.textContent = String(inactiveImageList.length);
+                    if (btnPruneCont) btnPruneCont.disabled = !dk.available || (Number(dk.stoppedCount) || 0) === 0;
+                    if (btnPruneImgs) btnPruneImgs.disabled = !dk.available || (Number(dk.unusedImagesCount) || 0) === 0;
+
+                    renderDockerUnusedImages(dk);
 
                     const tbody = el('dockerContainersTableBody');
                     if (tbody) {
@@ -2551,6 +2758,7 @@
                                        </div>`
                                     : `<div class="inline-flex items-center justify-end gap-1.5">
                                            <button type="button" data-cid="${cidEsc}" data-cname="${cnameEsc}" data-cact="start" onclick="handleDockerActionClick(this)" class="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-white/75 border border-emerald-300/70 rounded-lg hover:bg-emerald-50 transition-colors">Start</button>
+                                           <button type="button" data-cid="${cidEsc}" data-cname="${cnameEsc}" data-cact="remove" onclick="handleDockerActionClick(this)" class="px-2.5 py-1 text-[11px] font-semibold text-red-700 bg-white/75 border border-red-300/60 rounded-lg hover:bg-red-50 transition-colors">Hapus</button>
                                        </div>`;
                                 return `
                                     <tr class="hover:bg-white/60 transition-colors">
@@ -2750,18 +2958,78 @@
         }
 
         let cachedHostCronJobs = [];
+        let lastDockerTelemetry = null;
+
+        function toggleDockerUnusedImages() {
+            const panel = el('dockerUnusedImagesPanel');
+            if (!panel) return;
+            panel.classList.toggle('hidden');
+        }
+
+        function renderDockerUnusedImages(dk) {
+            const tbody = el('dockerImagesTableBody');
+            const summaryEl = el('dockerImagesSummary');
+            const btnAll = el('btnPruneAllDocker');
+            if (!tbody) return;
+
+            const allImages = Array.isArray(dk && dk.images) ? dk.images : [];
+            const inactiveImages = allImages.filter(i => i.status !== 'active');
+            const totalInactiveBytes = inactiveImages.reduce((acc, i) => acc + (Number(i.sizeBytes) || 0), 0);
+
+            if (summaryEl) {
+                summaryEl.textContent = dk && dk.available
+                    ? `${inactiveImages.length} image nonaktif / tak terpakai (${formatStorageGigabytes(totalInactiveBytes)}) · Image dari container Running tidak disentuh`
+                    : 'Docker socket tidak aktif.';
+            }
+            if (btnAll) {
+                btnAll.disabled = !dk || !dk.available || (inactiveImages.length === 0 && (Number(dk.stoppedCount) || 0) === 0);
+            }
+
+            if (!dk || !dk.available) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-4 px-4 text-center text-slate-400">Docker tidak tersedia pada environment ini.</td></tr>';
+                return;
+            }
+            if (inactiveImages.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-4 px-4 text-center text-emerald-700 font-medium">Bersih! Tidak ada sisa image dari container nonaktif.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = inactiveImages.map(img => {
+                const isUnused = img.status === 'unused';
+                const idEsc = escapeHtml(img.id);
+                const tagEsc = escapeHtml(img.tag || '<none>:<none>');
+                const statusText = isUnused ? 'Tak Terpakai (Siap Hapus)' : 'Tertahan Container Mati';
+                const statusCls = isUnused ? 'text-amber-700' : 'text-red-600';
+                const btnHtml = isUnused
+                    ? `<button type="button" data-imgid="${idEsc}" data-imgtag="${tagEsc}" onclick="handleDockerImageDeleteClick(this)" class="px-2.5 py-1 text-[11px] font-semibold text-red-700 bg-white/75 border border-red-300/60 rounded-lg hover:bg-red-50 transition-colors">Hapus</button>`
+                    : `<span class="text-[11px] text-slate-400">Hapus container mati dulu</span>`;
+                return `
+                    <tr class="hover:bg-white/60 transition-colors">
+                        <td class="py-2.5 px-4 font-mono text-slate-900 break-all">${tagEsc}</td>
+                        <td class="py-2.5 px-4 font-mono text-slate-500">${idEsc}</td>
+                        <td class="py-2.5 px-4 font-mono text-slate-700">${formatStorageGigabytes(img.sizeBytes)}</td>
+                        <td class="py-2.5 px-4 font-semibold ${statusCls}">${statusText}</td>
+                        <td class="py-2.5 px-4 text-right">${btnHtml}</td>
+                    </tr>`;
+            }).join('');
+        }
 
         function handleDockerActionClick(btn) {
             const id = btn.getAttribute('data-cid') || '';
             const name = btn.getAttribute('data-cname') || id;
             const action = btn.getAttribute('data-cact') || '';
             if (!id || !action) return;
-            const actionVerb = action === 'stop' ? 'Hentikan' : (action === 'start' ? 'Jalankan' : 'Restart');
+            const actionVerb = action === 'stop'
+                ? 'Hentikan'
+                : (action === 'start' ? 'Jalankan' : (action === 'remove' ? 'Hapus Permanen' : 'Restart'));
+            const extraMsg = action === 'remove'
+                ? `Hapus container nonaktif "${name}" (${id}) secara permanen? (Image masih bisa dibersihkan setelahnya.)`
+                : `${actionVerb} aplikasi container "${name}" (${id}) sekarang?`;
             showConfirmDialog({
                 title: `${actionVerb} Container Docker`,
-                message: `${actionVerb} aplikasi container "${name}" (${id}) sekarang?`,
+                message: extraMsg,
                 confirmLabel: actionVerb,
-                danger: action === 'stop',
+                danger: action === 'stop' || action === 'remove',
                 onConfirm: async () => {
                     const { ok, data } = await apiPost('/api/system/docker/action', {
                         token: getAuthToken(),
@@ -2769,6 +3037,53 @@
                         action
                     });
                     showToast((data && data.message) || 'Diproses.', ok && data && data.success ? 'success' : 'error');
+                    fetchHostMetrics(false);
+                }
+            });
+        }
+
+        function handleDockerImageDeleteClick(btn) {
+            const imageId = btn.getAttribute('data-imgid') || '';
+            const imageTag = btn.getAttribute('data-imgtag') || imageId;
+            if (!imageId) return;
+            showConfirmDialog({
+                title: 'Hapus Sisa Image Docker',
+                message: `Hapus sisa image "${imageTag}" (${imageId}) yang tidak terpakai ini?`,
+                confirmLabel: 'Hapus Image',
+                danger: true,
+                onConfirm: async () => {
+                    const { ok, data } = await apiPost('/api/system/docker/image/remove', {
+                        token: getAuthToken(),
+                        imageId
+                    });
+                    showToast((data && data.message) || 'Diproses.', ok && data && data.success ? 'success' : 'error');
+                    fetchHostMetrics(false);
+                }
+            });
+        }
+
+        function confirmDockerCleanup(mode) {
+            const titleMap = {
+                containers: 'Hapus Semua Container Nonaktif',
+                images: 'Hapus Semua Sisa Image Tak Terpakai',
+                all: 'Bersihkan Container Mati & Sisa Image'
+            };
+            const msgMap = {
+                containers: 'Hapus seluruh container Docker yang statusnya sudah mati/berhenti? Container yang sedang berjalan tidak akan disentuh.',
+                images: 'Hapus semua sisa Docker image yang tidak sedang digunakan oleh container mana pun?',
+                all: 'Hapus semua container yang tidak aktif terlebih dahulu, lalu bersihkan seluruh sisa Docker image yang bukan milik container aktif?'
+            };
+            showConfirmDialog({
+                title: titleMap[mode] || 'Bersihkan Docker',
+                message: msgMap[mode] || 'Lanjutkan pembersihan Docker?',
+                confirmLabel: 'Ya, Bersihkan Sekarang',
+                danger: true,
+                onConfirm: async () => {
+                    const { ok, data } = await apiPost('/api/system/docker/cleanup', {
+                        token: getAuthToken(),
+                        mode
+                    });
+                    showToast((data && data.message) || 'Pembersihan Docker selesai.', ok && data && data.success ? 'success' : 'error');
                     fetchHostMetrics(false);
                 }
             });
@@ -2790,6 +3105,101 @@
                         confirm: 'CONFIRM_POWER_ACTION'
                     });
                     showToast((data && data.message) || 'Permintaan power diproses.', ok && data && data.success ? 'success' : 'error');
+                }
+            });
+        }
+
+        function toggleAddCronForm(forceState) {
+            const panel = el('addCronFormPanel');
+            if (!panel) return;
+            if (typeof forceState === 'boolean') {
+                panel.classList.toggle('hidden', !forceState);
+            } else {
+                panel.classList.toggle('hidden');
+            }
+        }
+
+        function applyCronSchedulePreset() {
+            const preset = el('newCronPreset');
+            const sched = el('newCronSchedule');
+            if (preset && sched && preset.value) {
+                sched.value = preset.value;
+            }
+        }
+
+        async function submitAddCronJob() {
+            const schedule = (el('newCronSchedule')?.value || '').trim();
+            const user = (el('newCronUser')?.value || 'root').trim();
+            const command = (el('newCronCommand')?.value || '').trim();
+            const comment = (el('newCronComment')?.value || '').trim();
+
+            if (!schedule || !command) {
+                showToast('Jadwal cron dan perintah wajib diisi.', 'error');
+                return;
+            }
+
+            const btn = el('btnSubmitAddCron');
+            const prevHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Menyimpan...';
+            }
+            try {
+                const { ok, data } = await apiPost('/api/system/cron/add', {
+                    token: getAuthToken(),
+                    schedule,
+                    user,
+                    command,
+                    comment
+                });
+                if (ok && data && data.success) {
+                    showToast(data.message || 'Cron job berhasil ditambahkan.', 'success');
+                    if (el('newCronSchedule')) el('newCronSchedule').value = '';
+                    if (el('newCronCommand')) el('newCronCommand').value = '';
+                    if (el('newCronComment')) el('newCronComment').value = '';
+                    if (el('newCronPreset')) el('newCronPreset').value = '';
+                    toggleAddCronForm(false);
+                    if (Array.isArray(data.jobs)) {
+                        cachedHostCronJobs = data.jobs;
+                        renderHostCronTable();
+                    } else {
+                        fetchHostCronJobs(false);
+                    }
+                } else {
+                    showToast((data && data.message) || 'Gagal menambah cron job.', 'error');
+                }
+            } catch (e) {
+                showToast('Gagal menghubungi server untuk menyimpan cron job.', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = prevHtml || '<i class="fa-solid fa-floppy-disk mr-1"></i>Simpan Cron Job';
+                }
+            }
+        }
+
+        function handleCronDeleteClick(btn) {
+            const user = btn.getAttribute('data-cuser') || 'root';
+            const rawLine = btn.getAttribute('data-crow') || '';
+            if (!rawLine) return;
+            showConfirmDialog({
+                title: 'Hapus Cron Job',
+                message: `Hapus tugas cron "${rawLine}" dari crontab (${user})?`,
+                confirmLabel: 'Ya, Hapus',
+                danger: true,
+                onConfirm: async () => {
+                    const { ok, data } = await apiPost('/api/system/cron/delete', {
+                        token: getAuthToken(),
+                        user,
+                        rawLine
+                    });
+                    showToast((data && data.message) || 'Diproses.', ok && data && data.success ? 'success' : 'error');
+                    if (ok && data && Array.isArray(data.jobs)) {
+                        cachedHostCronJobs = data.jobs;
+                        renderHostCronTable();
+                    } else {
+                        fetchHostCronJobs(false);
+                    }
                 }
             });
         }
@@ -2835,17 +3245,21 @@
                 return;
             }
 
-            tbody.innerHTML = list.map(j => `
-                <tr class="hover:bg-white/60 transition-colors">
-                    <td class="py-3 px-4">
-                        <div class="font-mono font-semibold text-blue-700">${escapeHtml(j.schedule)}</div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(j.scheduleHuman || '')}</div>
-                    </td>
-                    <td class="py-3 px-4 font-mono text-slate-700">${escapeHtml(j.user || 'root')}</td>
-                    <td class="py-3 px-4 font-mono text-slate-900 max-w-md break-all">${escapeHtml(j.command)}</td>
-                    <td class="py-3 px-4 text-right font-mono text-slate-500 whitespace-nowrap">${escapeHtml(j.source)}</td>
-                </tr>
-            `).join('');
+            tbody.innerHTML = list.map(j => {
+                const delBtn = (j.editable && j.rawLine)
+                    ? `<button type="button" data-cuser="${escapeHtml(j.user || 'root')}" data-crow="${escapeHtml(j.rawLine)}" onclick="handleCronDeleteClick(this)" class="ml-2 px-2 py-0.5 text-[11px] font-semibold text-red-700 bg-white/75 border border-red-300/60 rounded-lg hover:bg-red-50 transition-colors">Hapus</button>`
+                    : '';
+                return `
+                    <tr class="hover:bg-white/60 transition-colors">
+                        <td class="py-3 px-4">
+                            <div class="font-mono font-semibold text-blue-700">${escapeHtml(j.schedule)}</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(j.scheduleHuman || '')}</div>
+                        </td>
+                        <td class="py-3 px-4 font-mono text-slate-700">${escapeHtml(j.user || 'root')}</td>
+                        <td class="py-3 px-4 font-mono text-slate-900 max-w-md break-all">${escapeHtml(j.command)}</td>
+                        <td class="py-3 px-4 text-right font-mono text-slate-500 whitespace-nowrap">${escapeHtml(j.source)}${delBtn}</td>
+                    </tr>`;
+            }).join('');
         }
 
         function startPolling() {
@@ -3128,6 +3542,232 @@
             if (t === 'home' && userRole === 'admin') { fetchHostMetrics(false); fetchHostCronJobs(false); }
             if (t === 'user-manager') resetMktkForm();
             if (t === 'users' && userRole === 'admin') loadWebUsers();
+            if (t === 'terminal' && userRole === 'admin') openRemoteTerminalTab();
+        }
+
+        // ================= TERMINAL REMOTE WEBSOCKET (XTERM.JS) =================
+        let remoteTerm = null;
+        let remoteFitAddon = null;
+        let remoteTermWs = null;
+        let stickyCtrlActive = false;
+        let remoteTermFontSize = 13;
+        let remoteTermResizeBound = false;
+
+        function setTerminalStatusUI(text, cls = 'text-slate-500') {
+            const badge = el('terminalStatusBadge');
+            if (!badge) return;
+            badge.textContent = text;
+            badge.className = `text-[11px] font-mono font-semibold ${cls}`;
+        }
+
+        function ensureTerminalInstance() {
+            if (remoteTerm) return true;
+            if (typeof Terminal === 'undefined') {
+                showToast('Komponen terminal xterm belum termuat.', 'error');
+                return false;
+            }
+            const container = el('terminalViewport');
+            if (!container) return false;
+
+            remoteTerm = new Terminal({
+                cursorBlink: true,
+                fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                fontSize: remoteTermFontSize,
+                lineHeight: 1.25,
+                scrollback: 3000,
+                theme: {
+                    background: '#0B1120',
+                    foreground: '#E2E8F0',
+                    cursor: '#38BDF8',
+                    selectionBackground: 'rgba(56, 189, 248, 0.30)'
+                }
+            });
+
+            if (typeof FitAddon !== 'undefined' && FitAddon.FitAddon) {
+                remoteFitAddon = new FitAddon.FitAddon();
+                remoteTerm.loadAddon(remoteFitAddon);
+            }
+
+            remoteTerm.open(container);
+            fitRemoteTerminal();
+
+            remoteTerm.onData((data) => {
+                if (stickyCtrlActive && data && data.length === 1) {
+                    const code = data.charCodeAt(0);
+                    let ctrlChar = null;
+                    if (code >= 97 && code <= 122) ctrlChar = String.fromCharCode(code - 96);
+                    else if (code >= 65 && code <= 90) ctrlChar = String.fromCharCode(code - 64);
+                    setStickyCtrlUI(false);
+                    if (ctrlChar) {
+                        sendTerminalBytes(ctrlChar);
+                        return;
+                    }
+                }
+                sendTerminalBytes(data);
+            });
+
+            remoteTerm.onResize((size) => {
+                if (remoteTermWs && remoteTermWs.readyState === WebSocket.OPEN) {
+                    remoteTermWs.send(JSON.stringify({ type: 'resize', cols: size.cols, rows: size.rows }));
+                }
+            });
+
+            if (!remoteTermResizeBound) {
+                remoteTermResizeBound = true;
+                window.addEventListener('resize', () => {
+                    if (el('content-terminal') && !el('content-terminal').classList.contains('hidden')) {
+                        fitRemoteTerminal();
+                    }
+                });
+            }
+            return true;
+        }
+
+        function fitRemoteTerminal() {
+            if (!remoteTerm) return;
+            try {
+                if (remoteFitAddon) remoteFitAddon.fit();
+            } catch (e) {}
+        }
+
+        function adjustTerminalFont(delta) {
+            remoteTermFontSize = Math.max(10, Math.min(20, remoteTermFontSize + delta));
+            if (el('terminalFontSizeLabel')) el('terminalFontSizeLabel').textContent = `${remoteTermFontSize}px`;
+            if (remoteTerm) {
+                remoteTerm.options.fontSize = remoteTermFontSize;
+                fitRemoteTerminal();
+                remoteTerm.focus();
+            }
+        }
+
+        function clearTerminalScreen() {
+            if (remoteTerm) {
+                remoteTerm.clear();
+                remoteTerm.focus();
+            }
+        }
+
+        function setStickyCtrlUI(active) {
+            stickyCtrlActive = Boolean(active);
+            const btn = el('btnStickyCtrl');
+            if (!btn) return;
+            btn.classList.toggle('bg-blue-600', stickyCtrlActive);
+            btn.classList.toggle('text-white', stickyCtrlActive);
+            btn.classList.toggle('border-blue-600', stickyCtrlActive);
+            btn.classList.toggle('bg-white/80', !stickyCtrlActive);
+            btn.classList.toggle('text-slate-700', !stickyCtrlActive);
+        }
+
+        function toggleStickyCtrl() {
+            setStickyCtrlUI(!stickyCtrlActive);
+            if (remoteTerm) remoteTerm.focus();
+        }
+
+        function sendTerminalBytes(seq) {
+            if (!seq) return;
+            if (!remoteTermWs || remoteTermWs.readyState !== WebSocket.OPEN) {
+                showToast('Terminal belum terhubung. Tekan "Hubungkan Ulang".', 'warning');
+                return;
+            }
+            remoteTermWs.send(JSON.stringify({ type: 'input', data: seq }));
+            if (remoteTerm) remoteTerm.focus();
+        }
+
+        function insertTerminalSnippet() {
+            const sel = el('terminalSnippetSelect');
+            if (!sel || !sel.value) return;
+            sendTerminalBytes(sel.value);
+            sel.value = '';
+        }
+
+        function openRemoteTerminalTab() {
+            if (!ensureTerminalInstance()) return;
+            setTimeout(() => {
+                fitRemoteTerminal();
+                if (remoteTerm) remoteTerm.focus();
+            }, 60);
+            if (!remoteTermWs || (remoteTermWs.readyState !== WebSocket.OPEN && remoteTermWs.readyState !== WebSocket.CONNECTING)) {
+                connectRemoteTerminal(false);
+            }
+        }
+
+        async function connectRemoteTerminal(manual = false) {
+            if (userRole !== 'admin') return;
+            if (!ensureTerminalInstance()) return;
+
+            disconnectRemoteTerminal(false);
+            setTerminalStatusUI('Menghubungkan...', 'text-amber-600');
+
+            try {
+                const { ok, data } = await apiPost('/api/system/terminal/ticket', { token: getAuthToken() });
+                if (!ok || !data || !data.success || !data.ticket) {
+                    const msg = (data && data.message) || 'Gagal mengotorisasi sesi terminal.';
+                    setTerminalStatusUI('Gagal Terhubung', 'text-red-600');
+                    if (remoteTerm) remoteTerm.writeln(`\r\n\x1b[31m[${msg}]\x1b[0m`);
+                    if (manual) showToast(msg, 'error');
+                    return;
+                }
+
+                if (el('terminalHostTargetLabel') && data.hostLabel) {
+                    el('terminalHostTargetLabel').textContent = data.hostLabel;
+                }
+
+                fitRemoteTerminal();
+                const cols = remoteTerm ? remoteTerm.cols : 100;
+                const rows = remoteTerm ? remoteTerm.rows : 28;
+                const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${wsProto}//${window.location.host}/ws/terminal?ticket=${encodeURIComponent(data.ticket)}&cols=${cols}&rows=${rows}`;
+
+                const ws = new WebSocket(wsUrl);
+                remoteTermWs = ws;
+
+                ws.onopen = () => {
+                    setTerminalStatusUI('Terhubung (Live PTY)', 'text-emerald-700');
+                    fitRemoteTerminal();
+                    if (remoteTerm) remoteTerm.focus();
+                };
+
+                ws.onmessage = (evt) => {
+                    let msg = null;
+                    try { msg = JSON.parse(evt.data); } catch (e) { return; }
+                    if (!msg) return;
+                    if (msg.type === 'output' && typeof msg.data === 'string' && remoteTerm) {
+                        remoteTerm.write(msg.data);
+                    } else if (msg.type === 'meta') {
+                        if (el('terminalHostTargetLabel') && msg.hostLabel) {
+                            el('terminalHostTargetLabel').textContent = `${msg.hostLabel} · ${msg.ptyEngine === 'python-pty' ? 'Interactive PTY' : 'PTY Fallback'}`;
+                        }
+                    } else if (msg.type === 'exit') {
+                        if (remoteTerm) remoteTerm.writeln(`\r\n\x1b[33m[Sesi shell selesai (kode ${msg.code})]\x1b[0m`);
+                        setTerminalStatusUI('Terputus', 'text-slate-500');
+                    }
+                };
+
+                ws.onclose = () => {
+                    if (remoteTermWs === ws) {
+                        remoteTermWs = null;
+                        setTerminalStatusUI('Terputus', 'text-slate-500');
+                    }
+                };
+
+                ws.onerror = () => {
+                    setTerminalStatusUI('Kesalahan Koneksi', 'text-red-600');
+                };
+            } catch (e) {
+                setTerminalStatusUI('Gagal Terhubung', 'text-red-600');
+                if (manual) showToast('Gagal terhubung ke WebSocket terminal.', 'error');
+            }
+        }
+
+        function disconnectRemoteTerminal(showNotice = true) {
+            setStickyCtrlUI(false);
+            if (remoteTermWs) {
+                const oldWs = remoteTermWs;
+                remoteTermWs = null;
+                try { oldWs.close(); } catch (e) {}
+                setTerminalStatusUI('Terputus', 'text-slate-500');
+                if (showNotice && remoteTerm) remoteTerm.writeln('\r\n\x1b[33m[Koneksi terminal diputus]\x1b[0m');
+            }
         }
 
         document.addEventListener('DOMContentLoaded', () => {

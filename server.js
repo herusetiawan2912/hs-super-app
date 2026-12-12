@@ -5,7 +5,8 @@ const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
 const http = require('http');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
+const { WebSocketServer } = require('ws');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -20,6 +21,7 @@ app.use(cors({
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/vendor/xterm', express.static(path.join(__dirname, 'node_modules/@xterm')));
 
 const DATA_DIR = path.join(__dirname, 'data');
 const BACKUP_DIR = path.join(DATA_DIR, '.backups');
@@ -890,17 +892,30 @@ function formatDockerPorts(portsArr) {
 
 async function getDockerTelemetry() {
     try {
-        const [ver, info, containersRaw] = await Promise.all([
+        const [ver, info, containersRaw, imagesRaw] = await Promise.all([
             dockerSocketRequest('/version'),
             dockerSocketRequest('/info').catch(() => null),
-            dockerSocketRequest('/containers/json?all=1')
+            dockerSocketRequest('/containers/json?all=1'),
+            dockerSocketRequest('/images/json').catch(() => [])
         ]);
+        const runningImageIds = new Set();
+        const allContainerImageIds = new Set();
+        (Array.isArray(containersRaw) ? containersRaw : []).forEach(c => {
+            if (c.ImageID) {
+                allContainerImageIds.add(c.ImageID);
+                if (String(c.State || '').toLowerCase() === 'running') {
+                    runningImageIds.add(c.ImageID);
+                }
+            }
+        });
+
         const containers = (Array.isArray(containersRaw) ? containersRaw : []).map(c => {
             const rawName = Array.isArray(c.Names) && c.Names[0] ? c.Names[0].replace(/^\//, '') : (c.Id || '').slice(0, 12);
             return {
                 id: (c.Id || '').slice(0, 12),
                 name: rawName,
                 image: c.Image || '-',
+                imageId: c.ImageID ? String(c.ImageID).replace(/^sha256:/, '').slice(0, 12) : '-',
                 state: String(c.State || 'unknown').toLowerCase(),
                 status: c.Status || '-',
                 ports: formatDockerPorts(c.Ports),
@@ -911,6 +926,32 @@ async function getDockerTelemetry() {
             return a.name.localeCompare(b.name);
         });
 
+        const images = (Array.isArray(imagesRaw) ? imagesRaw : []).map(img => {
+            const fullId = String(img.Id || '');
+            const shortId = fullId.replace(/^sha256:/, '').slice(0, 12);
+            const tags = Array.isArray(img.RepoTags) && img.RepoTags.length > 0 ? img.RepoTags : ['<none>:<none>'];
+            const inUseByRunning = runningImageIds.has(fullId);
+            const inUseByStopped = !inUseByRunning && allContainerImageIds.has(fullId);
+            const status = inUseByRunning ? 'active' : (inUseByStopped ? 'stopped-ref' : 'unused');
+            return {
+                id: shortId,
+                tag: tags[0],
+                tags,
+                sizeBytes: Number(img.Size) || 0,
+                created: img.Created ? new Date(img.Created * 1000).toISOString() : null,
+                status,
+                inUseByRunning,
+                inUseByStopped,
+                unused: status === 'unused'
+            };
+        }).sort((a, b) => {
+            const rank = { unused: 0, 'stopped-ref': 1, active: 2 };
+            if (rank[a.status] !== rank[b.status]) return rank[a.status] - rank[b.status];
+            return b.sizeBytes - a.sizeBytes;
+        });
+
+        const unusedImages = images.filter(i => i.status === 'unused');
+        const stoppedRefImages = images.filter(i => i.status === 'stopped-ref');
         const runningCount = containers.filter(c => c.state === 'running').length;
         return {
             available: true,
@@ -925,7 +966,13 @@ async function getDockerTelemetry() {
             runningCount,
             stoppedCount: containers.length - runningCount,
             totalCount: containers.length,
-            containers
+            containers,
+            imagesTotalCount: images.length,
+            unusedImagesCount: unusedImages.length,
+            unusedImagesBytes: unusedImages.reduce((acc, i) => acc + i.sizeBytes, 0),
+            stoppedRefImagesCount: stoppedRefImages.length,
+            stoppedRefImagesBytes: stoppedRefImages.reduce((acc, i) => acc + i.sizeBytes, 0),
+            images
         };
     } catch (sockErr) {
         return new Promise((resolve) => {
@@ -939,7 +986,13 @@ async function getDockerTelemetry() {
                         runningCount: 0,
                         stoppedCount: 0,
                         totalCount: 0,
-                        containers: []
+                        containers: [],
+                        imagesTotalCount: 0,
+                        unusedImagesCount: 0,
+                        unusedImagesBytes: 0,
+                        stoppedRefImagesCount: 0,
+                        stoppedRefImagesBytes: 0,
+                        images: []
                     });
                 }
                 const [verStr, apiStr] = vOut.trim().split('|');
@@ -959,7 +1012,13 @@ async function getDockerTelemetry() {
                         runningCount,
                         stoppedCount: containers.length - runningCount,
                         totalCount: containers.length,
-                        containers
+                        containers,
+                        imagesTotalCount: 0,
+                        unusedImagesCount: 0,
+                        unusedImagesBytes: 0,
+                        stoppedRefImagesCount: 0,
+                        stoppedRefImagesBytes: 0,
+                        images: []
                     });
                 });
             });
@@ -998,7 +1057,7 @@ function describeCronSchedule(expr) {
     return `Jadwal kustom (${clean})`;
 }
 
-function parseCrontabContent(rawText, sourceLabel, hasUserColumn, defaultUser = 'root') {
+function parseCrontabContent(rawText, sourceLabel, hasUserColumn, defaultUser = 'root', editable = false) {
     const jobs = [];
     if (!rawText) return jobs;
     const lines = String(rawText).split(/\r?\n/);
@@ -1016,7 +1075,8 @@ function parseCrontabContent(rawText, sourceLabel, hasUserColumn, defaultUser = 
                     schedule,
                     scheduleHuman: describeCronSchedule(schedule),
                     user: tokens[1],
-                    command: tokens.slice(2).join(' ')
+                    command: tokens.slice(2).join(' '),
+                    editable: false
                 });
             } else if (tokens.length >= 2) {
                 jobs.push({
@@ -1024,7 +1084,9 @@ function parseCrontabContent(rawText, sourceLabel, hasUserColumn, defaultUser = 
                     schedule,
                     scheduleHuman: describeCronSchedule(schedule),
                     user: defaultUser,
-                    command: tokens.slice(1).join(' ')
+                    command: tokens.slice(1).join(' '),
+                    editable,
+                    rawLine: trimmed
                 });
             }
             continue;
@@ -1038,7 +1100,8 @@ function parseCrontabContent(rawText, sourceLabel, hasUserColumn, defaultUser = 
                 schedule,
                 scheduleHuman: describeCronSchedule(schedule),
                 user: tokens[5],
-                command: tokens.slice(6).join(' ')
+                command: tokens.slice(6).join(' '),
+                editable: false
             });
         } else if (!hasUserColumn && tokens.length >= 6) {
             const schedule = tokens.slice(0, 5).join(' ');
@@ -1047,7 +1110,9 @@ function parseCrontabContent(rawText, sourceLabel, hasUserColumn, defaultUser = 
                 schedule,
                 scheduleHuman: describeCronSchedule(schedule),
                 user: defaultUser,
-                command: tokens.slice(5).join(' ')
+                command: tokens.slice(5).join(' '),
+                editable,
+                rawLine: trimmed
             });
         }
     }
@@ -1095,7 +1160,7 @@ function getHostCronJobs() {
                     if (fs.statSync(full).isFile()) {
                         spoolReadSuccess = true;
                         scannedSources.push(`crontab (${user})`);
-                        jobs.push(...parseCrontabContent(fs.readFileSync(full, 'utf8'), `crontab (${user})`, false, user));
+                        jobs.push(...parseCrontabContent(fs.readFileSync(full, 'utf8'), `crontab (${user})`, false, user, true));
                     }
                 } catch (e) {}
             });
@@ -1132,7 +1197,7 @@ function getHostCronJobs() {
             execFile('crontab', ['-l'], { timeout: 1500 }, (err, stdout) => {
                 if (!err && stdout) {
                     scannedSources.push('crontab (current user)');
-                    jobs.push(...parseCrontabContent(stdout, 'crontab (user)', false, os.userInfo().username || 'user'));
+                    jobs.push(...parseCrontabContent(stdout, 'crontab (user)', false, os.userInfo().username || 'user', true));
                 }
                 resolve({ jobs, sourcesScanned: scannedSources, totalCount: jobs.length });
             });
@@ -1566,7 +1631,7 @@ app.post('/api/system/docker/action', async (req, res) => {
     if (!session || session.role !== 'admin') {
         return res.status(403).json({ success: false, message: 'Akses ditolak!' });
     }
-    const allowedActions = ['stop', 'start', 'restart'];
+    const allowedActions = ['stop', 'start', 'restart', 'remove'];
     if (!allowedActions.includes(action)) {
         return res.status(400).json({ success: false, message: 'Aksi Docker tidak valid.' });
     }
@@ -1585,12 +1650,36 @@ app.post('/api/system/docker/action', async (req, res) => {
             if (!found) {
                 return res.status(404).json({ success: false, message: `Container "${cleanId}" tidak ditemukan.` });
             }
+            const cName = (found.Names && found.Names[0] ? found.Names[0].replace(/^\//, '') : cleanId);
+            if (action === 'remove') {
+                if (String(found.State || '').toLowerCase() === 'running') {
+                    return res.status(400).json({ success: false, message: `Container "${cName}" masih aktif berjalan. Stop terlebih dahulu sebelum menghapus.` });
+                }
+                await dockerSocketRequest(`/containers/${encodeURIComponent(found.Id)}`, 15000, 'DELETE');
+                writeSystemLog('SYSTEM-DOCKER', 'DOCKER-REMOVE', { operator: session.username, container: cName, id: found.Id.slice(0, 12) });
+                return res.json({ success: true, message: `Container nonaktif "${cName}" berhasil dihapus.` });
+            }
             const query = action === 'stop' || action === 'restart' ? '?t=5' : '';
             await dockerSocketRequest(`/containers/${encodeURIComponent(found.Id)}/${action}${query}`, 15000, 'POST');
-            const cName = (found.Names && found.Names[0] ? found.Names[0].replace(/^\//, '') : cleanId);
             writeSystemLog('SYSTEM-DOCKER', `DOCKER-${action.toUpperCase()}`, { operator: session.username, container: cName, id: found.Id.slice(0, 12) });
             const labelIndo = action === 'stop' ? 'dihentikan' : (action === 'start' ? 'dijalankan' : 'di-restart');
             return res.json({ success: true, message: `Container "${cName}" berhasil ${labelIndo}.` });
+        }
+
+        if (action === 'remove') {
+            const inspectRes = await execFilePromise('docker', ['inspect', '-f', '{{.State.Running}}', cleanId], 5000);
+            if (!inspectRes.ok) {
+                return res.status(400).json({ success: false, message: inspectRes.stderr || 'Docker tidak tersedia di lingkungan ini.' });
+            }
+            if (inspectRes.stdout === 'true') {
+                return res.status(400).json({ success: false, message: `Container "${cleanId}" masih aktif berjalan. Stop terlebih dahulu sebelum menghapus.` });
+            }
+            const rmRes = await execFilePromise('docker', ['rm', cleanId], 15000);
+            if (!rmRes.ok) {
+                return res.status(400).json({ success: false, message: rmRes.stderr || rmRes.error || 'Gagal menghapus container.' });
+            }
+            writeSystemLog('SYSTEM-DOCKER', 'DOCKER-REMOVE', { operator: session.username, container: cleanId });
+            return res.json({ success: true, message: `Container nonaktif "${cleanId}" berhasil dihapus.` });
         }
 
         execFile('docker', [action, cleanId], { timeout: 15000 }, (err, stdout, stderr) => {
@@ -1603,6 +1692,120 @@ app.post('/api/system/docker/action', async (req, res) => {
         });
     } catch (e) {
         res.status(500).json({ success: false, message: `Gagal ${action} container: ${e.message}` });
+    }
+});
+
+app.post('/api/system/docker/cleanup', async (req, res) => {
+    const { token, mode } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+    const allowedModes = ['containers', 'images', 'all'];
+    if (!allowedModes.includes(mode)) {
+        return res.status(400).json({ success: false, message: 'Mode pembersihan Docker tidak valid.' });
+    }
+
+    try {
+        let deletedContainers = 0;
+        let deletedImages = 0;
+        let reclaimedBytes = 0;
+
+        if (fs.existsSync('/var/run/docker.sock')) {
+            if (mode === 'containers' || mode === 'all') {
+                const cRes = await dockerSocketRequest('/containers/prune', 30000, 'POST');
+                deletedContainers = Array.isArray(cRes.ContainersDeleted) ? cRes.ContainersDeleted.length : 0;
+                reclaimedBytes += Number(cRes.SpaceReclaimed) || 0;
+            }
+            if (mode === 'images' || mode === 'all') {
+                const pruneFilter = encodeURIComponent(JSON.stringify({ dangling: ['false'] }));
+                const iRes = await dockerSocketRequest(`/images/prune?filters=${pruneFilter}`, 30000, 'POST');
+                deletedImages = Array.isArray(iRes.ImagesDeleted) ? iRes.ImagesDeleted.filter(item => item && item.Deleted).length : 0;
+                reclaimedBytes += Number(iRes.SpaceReclaimed) || 0;
+            }
+            writeSystemLog('SYSTEM-DOCKER', `DOCKER-CLEANUP-${mode.toUpperCase()}`, {
+                operator: session.username,
+                deletedContainers,
+                deletedImages,
+                reclaimedBytes
+            });
+            const mbSaved = (reclaimedBytes / (1024 * 1024)).toFixed(1);
+            const parts = [];
+            if (mode === 'containers' || mode === 'all') parts.push(`${deletedContainers} container nonaktif`);
+            if (mode === 'images' || mode === 'all') parts.push(`${deletedImages} sisa image tak terpakai`);
+            return res.json({
+                success: true,
+                deletedContainers,
+                deletedImages,
+                reclaimedBytes,
+                message: `Pembersihan Docker selesai: ${parts.join(' & ')} dihapus (hemat ${mbSaved} MB).`
+            });
+        }
+
+        if (mode === 'containers' || mode === 'all') {
+            const cCli = await execFilePromise('docker', ['container', 'prune', '-f'], 30000);
+            if (!cCli.ok) {
+                return res.status(400).json({ success: false, message: cCli.stderr || 'Docker tidak tersedia di lingkungan ini.' });
+            }
+        }
+        if (mode === 'images' || mode === 'all') {
+            const iCli = await execFilePromise('docker', ['image', 'prune', '-a', '-f'], 30000);
+            if (!iCli.ok) {
+                return res.status(400).json({ success: false, message: iCli.stderr || 'Docker tidak tersedia di lingkungan ini.' });
+            }
+        }
+        writeSystemLog('SYSTEM-DOCKER', `DOCKER-CLEANUP-${mode.toUpperCase()}`, { operator: session.username });
+        res.json({ success: true, message: 'Pembersihan Docker selesai dijalankan.' });
+    } catch (e) {
+        res.status(500).json({ success: false, message: `Gagal membersihkan Docker: ${e.message}` });
+    }
+});
+
+app.post('/api/system/docker/image/remove', async (req, res) => {
+    const { token, imageId } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+    const cleanImgId = String(imageId || '').trim().replace(/^sha256:/, '');
+    if (!/^[a-fA-F0-9]{12,64}$/.test(cleanImgId)) {
+        return res.status(400).json({ success: false, message: 'ID image Docker tidak valid.' });
+    }
+
+    try {
+        if (fs.existsSync('/var/run/docker.sock')) {
+            const [imagesRaw, containersRaw] = await Promise.all([
+                dockerSocketRequest('/images/json'),
+                dockerSocketRequest('/containers/json?all=1')
+            ]);
+            const foundImg = Array.isArray(imagesRaw) && imagesRaw.find(img =>
+                String(img.Id || '').replace(/^sha256:/, '').startsWith(cleanImgId)
+            );
+            if (!foundImg) {
+                return res.status(404).json({ success: false, message: 'Image Docker tidak ditemukan.' });
+            }
+            const refContainers = (Array.isArray(containersRaw) ? containersRaw : []).filter(c => c.ImageID === foundImg.Id);
+            const hasRunning = refContainers.some(c => String(c.State || '').toLowerCase() === 'running');
+            if (hasRunning) {
+                return res.status(400).json({ success: false, message: 'Image sedang dipakai oleh container yang masih berjalan.' });
+            }
+            if (refContainers.length > 0) {
+                return res.status(400).json({ success: false, message: `Image masih tertahan oleh ${refContainers.length} container nonaktif. Hapus container nonaktif tersebut terlebih dahulu.` });
+            }
+            await dockerSocketRequest(`/images/${encodeURIComponent(foundImg.Id)}`, 20000, 'DELETE');
+            const label = (Array.isArray(foundImg.RepoTags) && foundImg.RepoTags[0]) ? foundImg.RepoTags[0] : cleanImgId.slice(0, 12);
+            writeSystemLog('SYSTEM-DOCKER', 'DOCKER-IMAGE-REMOVE', { operator: session.username, image: label, id: cleanImgId.slice(0, 12) });
+            return res.json({ success: true, message: `Sisa image "${label}" berhasil dihapus.` });
+        }
+
+        const rmImg = await execFilePromise('docker', ['rmi', cleanImgId], 20000);
+        if (!rmImg.ok) {
+            return res.status(400).json({ success: false, message: rmImg.stderr || 'Docker tidak tersedia di lingkungan ini.' });
+        }
+        writeSystemLog('SYSTEM-DOCKER', 'DOCKER-IMAGE-REMOVE', { operator: session.username, id: cleanImgId.slice(0, 12) });
+        res.json({ success: true, message: `Image ${cleanImgId.slice(0, 12)} berhasil dihapus.` });
+    } catch (e) {
+        res.status(500).json({ success: false, message: `Gagal menghapus image: ${e.message}` });
     }
 });
 
@@ -1664,6 +1867,55 @@ app.post('/api/system/power', (req, res) => {
     }, 800);
 });
 
+function validateCronScheduleInput(rawSchedule) {
+    const clean = String(rawSchedule || '').trim();
+    const macros = ['@reboot', '@yearly', '@annually', '@monthly', '@weekly', '@daily', '@midnight', '@hourly'];
+    if (macros.includes(clean)) return clean;
+    const parts = clean.split(/\s+/);
+    if (parts.length !== 5) return null;
+    for (const part of parts) {
+        if (!/^[a-zA-Z0-9*,/-]{1,32}$/.test(part)) return null;
+    }
+    return parts.join(' ');
+}
+
+function canControlHostCrontab() {
+    const inContainer = fs.existsSync('/.dockerenv');
+    const isRoot = typeof process.getuid === 'function' ? process.getuid() === 0 : false;
+    const pid1Ok = isHostPid1Accessible();
+    if (inContainer) {
+        const hasHostCrontab = fs.existsSync('/host/fs/usr/bin/crontab') || fs.existsSync('/host/fs/bin/crontab');
+        if (!isRoot || !pid1Ok || !hasHostCrontab) {
+            return { ok: false, inContainer, message: 'Kontainer tidak memiliki akses ke crontab host Debian 13 (pastikan pid: "host" & privileged: true aktif).' };
+        }
+        return { ok: true, inContainer };
+    }
+    const hasBareCrontab = (fs.existsSync('/usr/bin/crontab') || fs.existsSync('/bin/crontab')) && fs.existsSync('/run/systemd/system');
+    if (!isRoot || !hasBareCrontab) {
+        return { ok: false, inContainer, message: 'Penambahan crontab hanya tersedia pada server Debian 13 asli (tidak tersedia di sandbox/VM ini).' };
+    }
+    return { ok: true, inContainer };
+}
+
+async function readUserCrontabRaw(inContainer, targetUser) {
+    const res = inContainer
+        ? await execFilePromise('nsenter', ['-t', '1', '-m', '-u', '-n', '-i', 'crontab', '-u', targetUser, '-l'], 4000)
+        : await execFilePromise('crontab', ['-u', targetUser, '-l'], 4000);
+    if (res.ok) return res.stdout;
+    if (/no crontab for/i.test(res.stderr)) return '';
+    throw new Error(res.stderr || res.error || 'Gagal membaca crontab user.');
+}
+
+async function writeUserCrontabRaw(inContainer, targetUser, content) {
+    const normalized = content.endsWith('\n') ? content : `${content}\n`;
+    const res = inContainer
+        ? await execFilePromise('nsenter', ['-t', '1', '-m', '-u', '-n', '-i', 'crontab', '-u', targetUser, '-'], 4000, normalized)
+        : await execFilePromise('crontab', ['-u', targetUser, '-'], 4000, normalized);
+    if (!res.ok) {
+        throw new Error(res.stderr || res.error || 'Gagal menyimpan crontab baru.');
+    }
+}
+
 app.post('/api/system/cron', async (req, res) => {
     const { token } = req.body;
     const session = accounts.tokens[token];
@@ -1675,6 +1927,112 @@ app.post('/api/system/cron', async (req, res) => {
         res.json({ success: true, ...result });
     } catch (e) {
         res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+app.post('/api/system/cron/add', async (req, res) => {
+    const { token, schedule, command, user, comment } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+
+    const validSchedule = validateCronScheduleInput(schedule);
+    if (!validSchedule) {
+        return res.status(400).json({
+            success: false,
+            message: 'Format jadwal cron tidak valid. Gunakan 5 kolom (contoh: "0 3 * * *") atau makro seperti @reboot, @daily, @hourly.'
+        });
+    }
+
+    const cleanUser = String(user || 'root').trim();
+    if (!/^[a-z_][a-z0-9_-]{0,31}$/.test(cleanUser)) {
+        return res.status(400).json({ success: false, message: 'Nama user Linux tidak valid.' });
+    }
+
+    const rawCmd = String(command || '').trim();
+    if (!rawCmd || rawCmd.length > 500 || /[\r\n\0]/.test(rawCmd)) {
+        return res.status(400).json({ success: false, message: 'Perintah cron tidak valid (wajib diisi, maksimal 500 karakter, dan satu baris).' });
+    }
+
+    const cleanComment = String(comment || '').replace(/[\r\n\0]/g, ' ').trim().slice(0, 120);
+
+    const envCheck = canControlHostCrontab();
+    if (!envCheck.ok) {
+        return res.status(400).json({ success: false, message: envCheck.message });
+    }
+
+    try {
+        const existing = await readUserCrontabRaw(envCheck.inContainer, cleanUser);
+        const lines = existing ? existing.split(/\r?\n/) : [];
+        while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+        if (cleanComment) lines.push(`# ${cleanComment}`);
+        lines.push(`${validSchedule} ${rawCmd}`);
+        await writeUserCrontabRaw(envCheck.inContainer, cleanUser, lines.join('\n'));
+
+        writeSystemLog('SYSTEM-CRON', 'CRON-ADD', {
+            operator: session.username,
+            user: cleanUser,
+            schedule: validSchedule,
+            command: rawCmd
+        });
+        const updated = await getHostCronJobs();
+        res.json({
+            success: true,
+            message: `Cron job baru (${validSchedule}) berhasil ditambahkan ke crontab (${cleanUser}).`,
+            ...updated
+        });
+    } catch (e) {
+        res.status(500).json({ success: false, message: `Gagal menambah crontab: ${e.message}` });
+    }
+});
+
+app.post('/api/system/cron/delete', async (req, res) => {
+    const { token, user, rawLine } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+
+    const cleanUser = String(user || 'root').trim();
+    if (!/^[a-z_][a-z0-9_-]{0,31}$/.test(cleanUser)) {
+        return res.status(400).json({ success: false, message: 'Nama user Linux tidak valid.' });
+    }
+
+    const targetLine = String(rawLine || '').trim();
+    if (!targetLine || /[\r\n\0]/.test(targetLine)) {
+        return res.status(400).json({ success: false, message: 'Entri cron yang akan dihapus tidak valid.' });
+    }
+
+    const envCheck = canControlHostCrontab();
+    if (!envCheck.ok) {
+        return res.status(400).json({ success: false, message: envCheck.message });
+    }
+
+    try {
+        const existing = await readUserCrontabRaw(envCheck.inContainer, cleanUser);
+        const lines = existing ? existing.split(/\r?\n/) : [];
+        let removed = false;
+        const filtered = lines.filter(l => {
+            if (!removed && l.trim() === targetLine) {
+                removed = true;
+                return false;
+            }
+            return true;
+        });
+        if (!removed) {
+            return res.status(404).json({ success: false, message: 'Entri crontab tidak ditemukan atau sudah dihapus.' });
+        }
+        await writeUserCrontabRaw(envCheck.inContainer, cleanUser, filtered.join('\n'));
+        writeSystemLog('SYSTEM-CRON', 'CRON-DELETE', { operator: session.username, user: cleanUser, entry: targetLine });
+        const updated = await getHostCronJobs();
+        res.json({
+            success: true,
+            message: `Cron job pada crontab (${cleanUser}) berhasil dihapus.`,
+            ...updated
+        });
+    } catch (e) {
+        res.status(500).json({ success: false, message: `Gagal menghapus crontab: ${e.message}` });
     }
 });
 
@@ -2017,4 +2375,257 @@ app.post('/api/log/read-stream', (req, res) => {
     } catch (e) { res.json({ success: false, message: e.message }); }
 });
 
-app.listen(PORT, '0.0.0.0', () => console.log(`Administrator HS Engine running on port ${PORT}`));
+// ================= REMOTE TERMINAL DEBIAN 13 (ADMIN ONLY, WEBSOCKET PTY) =================
+const terminalTickets = new Map();
+const activeTerminalSessions = new Set();
+const MAX_TERMINAL_SESSIONS = 5;
+
+function cleanupExpiredTerminalTickets() {
+    const now = Date.now();
+    for (const [k, v] of terminalTickets.entries()) {
+        if (!v || v.expiresAt <= now) terminalTickets.delete(k);
+    }
+}
+
+function getTerminalRuntimeTarget() {
+    const inContainer = fs.existsSync('/.dockerenv');
+    const isRoot = typeof process.getuid === 'function' ? process.getuid() === 0 : false;
+    const pid1Ok = isHostPid1Accessible();
+
+    const pythonBins = ['/usr/bin/python3', '/usr/local/bin/python3'];
+    const pythonPath = pythonBins.find(p => {
+        try { return fs.existsSync(p); } catch (e) { return false; }
+    }) || null;
+
+    if (inContainer && isRoot && pid1Ok) {
+        const hostShell = fs.existsSync('/host/fs/bin/bash') ? '/bin/bash' : '/bin/sh';
+        const shellArgs = hostShell === '/bin/bash' ? ['-il'] : ['-i'];
+        return {
+            mode: 'debian-host-nsenter',
+            hostLabel: 'Debian 13 Host (Root Shell via nsenter)',
+            pythonPath,
+            targetCmd: ['nsenter', '-t', '1', '-m', '-u', '-n', '-i', hostShell, ...shellArgs]
+        };
+    }
+
+    const localShell = fs.existsSync('/bin/bash') ? '/bin/bash' : '/bin/sh';
+    const localArgs = localShell === '/bin/bash' ? ['-il'] : ['-i'];
+    return {
+        mode: inContainer ? 'container-shell' : 'local-shell',
+        hostLabel: inContainer
+            ? 'Shell Kontainer (Aktifkan pid: host & privileged untuk masuk Host Debian 13)'
+            : `${os.hostname()} (${os.platform()} ${os.arch()})`,
+        pythonPath,
+        targetCmd: [localShell, ...localArgs]
+    };
+}
+
+app.post('/api/system/terminal/ticket', (req, res) => {
+    const { token } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak! Hanya Admin yang diizinkan membuka terminal server.' });
+    }
+    cleanupExpiredTerminalTickets();
+    if (activeTerminalSessions.size >= MAX_TERMINAL_SESSIONS) {
+        return res.status(429).json({ success: false, message: `Maksimum ${MAX_TERMINAL_SESSIONS} sesi terminal aktif tercapai.` });
+    }
+    const ticket = crypto.randomBytes(32).toString('hex');
+    terminalTickets.set(ticket, {
+        username: session.username,
+        expiresAt: Date.now() + 30000
+    });
+    const target = getTerminalRuntimeTarget();
+    res.json({
+        success: true,
+        ticket,
+        mode: target.mode,
+        hostLabel: target.hostLabel
+    });
+});
+
+const server = http.createServer(app);
+const terminalWss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+
+function isAllowedWsOrigin(req) {
+    const origin = req.headers.origin;
+    if (!origin) return true;
+    try {
+        const originUrl = new URL(origin);
+        const forwardedHost = (req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+        const hostHeader = (forwardedHost || req.headers.host || '').trim();
+        if (!hostHeader) return false;
+        return originUrl.host === hostHeader;
+    } catch (e) {
+        return false;
+    }
+}
+
+server.on('upgrade', (req, socket, head) => {
+    try {
+        const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        if (parsedUrl.pathname !== '/ws/terminal') {
+            socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+            socket.destroy();
+            return;
+        }
+        if (!isAllowedWsOrigin(req)) {
+            socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+            socket.destroy();
+            return;
+        }
+        cleanupExpiredTerminalTickets();
+        const ticket = String(parsedUrl.searchParams.get('ticket') || '').trim();
+        const ticketInfo = terminalTickets.get(ticket);
+        terminalTickets.delete(ticket);
+
+        if (!ticketInfo || ticketInfo.expiresAt <= Date.now()) {
+            socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+            socket.destroy();
+            return;
+        }
+        if (activeTerminalSessions.size >= MAX_TERMINAL_SESSIONS) {
+            socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
+            socket.destroy();
+            return;
+        }
+
+        terminalWss.handleUpgrade(req, socket, head, (ws) => {
+            terminalWss.emit('connection', ws, req, ticketInfo, parsedUrl);
+        });
+    } catch (e) {
+        socket.destroy();
+    }
+});
+
+terminalWss.on('connection', (ws, req, ticketInfo, parsedUrl) => {
+    const initCols = Math.max(20, Math.min(300, parseInt(parsedUrl.searchParams.get('cols'), 10) || 100));
+    const initRows = Math.max(5, Math.min(120, parseInt(parsedUrl.searchParams.get('rows'), 10) || 28));
+    const target = getTerminalRuntimeTarget();
+    const ptyBridgePath = path.join(__dirname, 'pty_bridge.py');
+    const usePythonPty = Boolean(target.pythonPath && fs.existsSync(ptyBridgePath));
+
+    let proc = null;
+    const childEnv = {
+        ...process.env,
+        TERM: 'xterm-256color',
+        COLORTERM: 'truecolor',
+        HOME: process.env.HOME || '/root',
+        LANG: process.env.LANG || 'C.UTF-8',
+        TERM_COLS: String(initCols),
+        TERM_ROWS: String(initRows)
+    };
+
+    if (usePythonPty) {
+        proc = spawn(target.pythonPath, [ptyBridgePath, ...target.targetCmd], {
+            env: childEnv,
+            stdio: ['pipe', 'pipe', 'pipe', 'pipe']
+        });
+    } else {
+        const quotedCmd = target.targetCmd.map(a => `'${String(a).replace(/'/g, "'\\''")}'`).join(' ');
+        proc = spawn('script', ['-qefc', quotedCmd, '/dev/null'], {
+            env: childEnv,
+            stdio: ['pipe', 'pipe', 'pipe']
+        });
+    }
+
+    const sessionEntry = { ws, proc, username: ticketInfo.username };
+    activeTerminalSessions.add(sessionEntry);
+    writeSystemLog('SYSTEM-TERMINAL', 'TERMINAL-SESSION-START', {
+        operator: ticketInfo.username,
+        mode: target.mode,
+        ptyEngine: usePythonPty ? 'python-pty' : 'util-linux-script'
+    });
+
+    const safeSend = (obj) => {
+        if (ws.readyState === 1) {
+            try { ws.send(JSON.stringify(obj)); } catch (e) {}
+        }
+    };
+
+    safeSend({
+        type: 'meta',
+        mode: target.mode,
+        hostLabel: target.hostLabel,
+        ptyEngine: usePythonPty ? 'python-pty' : 'script-fallback'
+    });
+
+    let closed = false;
+    let idleTimer = null;
+    const resetIdleTimer = () => {
+        if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+            safeSend({ type: 'output', data: '\r\n\x1b[33m[Sesi terminal ditutup otomatis karena tidak ada aktivitas selama 30 menit]\x1b[0m\r\n' });
+            teardown();
+        }, 30 * 60 * 1000);
+    };
+
+    const teardown = () => {
+        if (closed) return;
+        closed = true;
+        if (idleTimer) clearTimeout(idleTimer);
+        activeTerminalSessions.delete(sessionEntry);
+        if (proc && !proc.killed) {
+            try { proc.kill('SIGTERM'); } catch (e) {}
+            setTimeout(() => {
+                try { if (proc && !proc.killed) proc.kill('SIGKILL'); } catch (e) {}
+            }, 500);
+        }
+        try {
+            if (ws.readyState === 1 || ws.readyState === 0) ws.close();
+        } catch (e) {}
+        writeSystemLog('SYSTEM-TERMINAL', 'TERMINAL-SESSION-END', { operator: ticketInfo.username });
+    };
+
+    resetIdleTimer();
+
+    if (proc.stdout) {
+        proc.stdout.on('data', (chunk) => {
+            resetIdleTimer();
+            safeSend({ type: 'output', data: chunk.toString('utf8') });
+        });
+    }
+    if (proc.stderr) {
+        proc.stderr.on('data', (chunk) => {
+            resetIdleTimer();
+            safeSend({ type: 'output', data: chunk.toString('utf8') });
+        });
+    }
+
+    proc.on('exit', (code) => {
+        safeSend({ type: 'exit', code: typeof code === 'number' ? code : 0 });
+        teardown();
+    });
+    proc.on('error', (err) => {
+        safeSend({ type: 'output', data: `\r\n\x1b[31m[Gagal menjalankan shell: ${err.message}]\x1b[0m\r\n` });
+        teardown();
+    });
+
+    ws.on('message', (rawMsg) => {
+        resetIdleTimer();
+        let msg = null;
+        try {
+            msg = JSON.parse(rawMsg.toString('utf8'));
+        } catch (e) {
+            return;
+        }
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'input' && typeof msg.data === 'string') {
+            if (msg.data.length > 8192) return;
+            if (proc && proc.stdin && proc.stdin.writable) {
+                try { proc.stdin.write(msg.data); } catch (e) {}
+            }
+        } else if (msg.type === 'resize') {
+            const cols = Math.max(20, Math.min(300, parseInt(msg.cols, 10) || 100));
+            const rows = Math.max(5, Math.min(120, parseInt(msg.rows, 10) || 28));
+            if (usePythonPty && proc && proc.stdio && proc.stdio[3] && proc.stdio[3].writable) {
+                try { proc.stdio[3].write(`${cols},${rows}\n`); } catch (e) {}
+            }
+        }
+    });
+
+    ws.on('close', teardown);
+    ws.on('error', teardown);
+});
+
+server.listen(PORT, '0.0.0.0', () => console.log(`Administrator HS Engine running on port ${PORT}`));
