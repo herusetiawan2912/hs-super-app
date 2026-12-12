@@ -3,11 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hesya Center — Hotspot Monitor & Billing</title>
-    <meta name="description" content="Panel pemantauan perangkat hotspot, manajemen voucher, dan verifikasi pembayaran Hesya Center.">
+    <title>Administrator — Hanya di dalam rumah</title>
+    <meta name="description" content="Administrator HS — Panel pemantauan perangkat, manajemen voucher, dan kontrol jaringan. Hanya di dalam rumah.">
+    <meta name="theme-color" content="#EEF2F8">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Admin HS">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/svg+xml" href="/icon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -15,7 +23,7 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+                        sans: ['Plus Jakarta Sans', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
                         mono: ['JetBrains Mono', 'monospace']
                     }
                 }
@@ -23,34 +31,112 @@
         }
     </script>
     <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.68);
+            --glass-bg-strong: rgba(255, 255, 255, 0.82);
+            --glass-bg-subtle: rgba(255, 255, 255, 0.46);
+            --glass-border: rgba(255, 255, 255, 0.85);
+            --glass-hairline: rgba(15, 23, 42, 0.08);
+            --glass-shadow: 0 10px 34px -10px rgba(15, 23, 42, 0.09), 0 2px 10px -2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+            --glass-shadow-hover: 0 16px 40px -12px rgba(37, 99, 235, 0.14), 0 4px 14px -2px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 1);
+        }
+
         body {
-            background-color: #F8FAFC;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
             color: #0F172A;
-            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            background-color: #EEF2F8;
+            background-image:
+                radial-gradient(at 10% 12%, rgba(191, 219, 254, 0.65) 0px, transparent 48%),
+                radial-gradient(at 88% 8%, rgba(224, 231, 255, 0.72) 0px, transparent 46%),
+                radial-gradient(at 78% 85%, rgba(209, 250, 229, 0.45) 0px, transparent 50%),
+                radial-gradient(at 16% 86%, rgba(226, 232, 240, 0.8) 0px, transparent 52%);
+            background-attachment: fixed;
             -webkit-font-smoothing: antialiased;
         }
+
+        .liquid-glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(22px) saturate(180%);
+            -webkit-backdrop-filter: blur(22px) saturate(180%);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--glass-shadow);
+        }
+
+        .liquid-glass-strong {
+            background: var(--glass-bg-strong);
+            backdrop-filter: blur(28px) saturate(190%);
+            -webkit-backdrop-filter: blur(28px) saturate(190%);
+            border: 1px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 1);
+        }
+
+        .liquid-glass-card {
+            background: linear-gradient(155deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 255, 255, 0.56) 100%);
+            backdrop-filter: blur(20px) saturate(175%);
+            -webkit-backdrop-filter: blur(20px) saturate(175%);
+            border: 1px solid rgba(255, 255, 255, 0.88);
+            box-shadow: var(--glass-shadow);
+            transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .liquid-glass-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--glass-shadow-hover);
+        }
+
+        .liquid-input {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(15, 23, 42, 0.12);
+            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03);
+            transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+        }
+
+        .liquid-input:focus {
+            background: rgba(255, 255, 255, 0.94);
+            border-color: #2563EB;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+
+        .liquid-segment {
+            background: rgba(15, 23, 42, 0.055);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
         .tabular-nums {
             font-variant-numeric: tabular-nums;
         }
+
         ::-webkit-scrollbar { width: 7px; height: 7px; }
-        ::-webkit-scrollbar-track { background: #F1F5F9; }
-        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.28); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.48); }
+
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
         }
     </style>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900">
+<body class="min-h-screen text-slate-900 selection:bg-blue-600/15 selection:text-blue-900">
 
     <!-- TOAST NOTIFICATION STACK -->
     <div id="toastContainer" class="fixed top-4 right-4 z-[120] flex flex-col gap-2 w-full max-w-sm pointer-events-none px-4 sm:px-0" aria-live="polite"></div>
 
+    <!-- OFFLINE INDICATOR BANNER -->
+    <div id="offlineIndicator" class="hidden fixed bottom-20 lg:bottom-4 left-4 z-[115] liquid-glass-strong border-amber-400/60 rounded-2xl px-3.5 py-2 flex items-center gap-2 text-xs font-semibold text-amber-900">
+        <i class="fa-solid fa-wifi text-amber-600"></i>
+        <span>Mode Offline — Menampilkan cache lokal</span>
+    </div>
+
     <!-- CONFIRMATION MODAL (PENGGANTI confirm()) -->
-    <div id="confirmActionModal" class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-[110] hidden flex items-center justify-center p-4" onclick="closeConfirmModal()">
-        <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-xl" onclick="event.stopPropagation()">
-            <div class="flex items-start gap-3">
-                <div id="confirmModalIcon" class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+    <div id="confirmActionModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-md z-[110] hidden flex items-center justify-center p-4" onclick="closeConfirmModal()">
+        <div class="liquid-glass-strong rounded-[24px] max-w-md w-full p-6" onclick="event.stopPropagation()">
+            <div class="flex items-start gap-3.5">
+                <div id="confirmModalIcon" class="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-700 flex items-center justify-center shrink-0">
                     <i class="fa-solid fa-triangle-exclamation text-sm"></i>
                 </div>
                 <div class="min-w-0 flex-1">
@@ -59,36 +145,41 @@
                 </div>
             </div>
             <div class="flex items-center justify-end gap-2 mt-6">
-                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0">Batal</button>
-                <button type="button" id="confirmModalAcceptBtn" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0">Lanjutkan</button>
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white/70 border border-slate-200/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shrink-0">Batal</button>
+                <button type="button" id="confirmModalAcceptBtn" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 shadow-sm">Lanjutkan</button>
             </div>
         </div>
     </div>
 
     <!-- OVERLAY BLOKIR JIKA EXPIRED -->
-    <div id="expiredPopupBlocker" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-[100] hidden p-4">
-        <div class="bg-white p-7 rounded-2xl max-w-md w-full text-center shadow-xl border border-slate-200">
-            <div class="w-12 h-12 bg-red-50 border border-red-200 text-red-600 rounded-xl flex items-center justify-center text-xl mx-auto mb-4">
+    <div id="expiredPopupBlocker" class="fixed inset-0 bg-slate-900/45 backdrop-blur-lg flex items-center justify-center z-[100] hidden p-4">
+        <div class="liquid-glass-strong p-7 rounded-[28px] max-w-md w-full text-center">
+            <div class="w-12 h-12 bg-red-500/10 border border-red-500/25 text-red-600 rounded-2xl flex items-center justify-center text-xl mx-auto mb-4">
                 <i class="fa-solid fa-circle-exclamation"></i>
             </div>
             <h2 class="text-lg font-bold text-slate-900">Masa Aktif Langganan Berakhir</h2>
             <p class="text-sm text-slate-600 mt-2 mb-6 leading-relaxed">Masa aktif panel Anda telah habis. Pengelolaan dan pembuatan voucher hotspot dikunci sementara hingga pembayaran diverifikasi.</p>
-            <button type="button" onclick="switchTab('pembayaran-portal'); hideEl('expiredPopupBlocker');" class="bg-red-600 hover:bg-red-700 text-white font-semibold w-full py-2.5 px-5 rounded-lg text-sm transition-colors">Ajukan Pembayaran Sekarang</button>
+            <button type="button" onclick="switchTab('pembayaran-portal'); hideEl('expiredPopupBlocker');" class="bg-red-600 hover:bg-red-700 text-white font-semibold w-full py-2.5 px-5 rounded-xl text-sm transition-colors shadow-sm">Ajukan Pembayaran Sekarang</button>
         </div>
     </div>
 
     <!-- OVERLAY GATEWAY LOGIN -->
-    <div id="loginOverlay" class="fixed inset-0 bg-slate-100/95 backdrop-blur-md flex items-center justify-center z-50 hidden p-4">
-        <div class="bg-white p-8 rounded-2xl shadow-lg w-full max-w-sm border border-slate-200">
+    <div id="loginOverlay" class="fixed inset-0 bg-slate-200/35 backdrop-blur-xl flex items-center justify-center z-50 hidden p-4">
+        <div class="liquid-glass-strong p-8 rounded-[28px] w-full max-w-sm">
             <div class="mb-6">
-                <div class="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center text-lg mb-4">
-                    <i class="fa-solid fa-shield-halved"></i>
+                <div class="flex items-center gap-3.5 mb-3">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 text-white flex items-center justify-center shadow-[0_10px_24px_-6px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] shrink-0">
+                        <span class="font-extrabold text-lg tracking-tighter select-none">HS</span>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="text-xl font-bold tracking-tight text-slate-900">Administrator</h2>
+                        <p class="text-xs font-medium text-blue-700 mt-0.5">Hanya di dalam rumah</p>
+                    </div>
                 </div>
-                <h2 class="text-xl font-bold tracking-tight text-slate-900">Hesya Center</h2>
-                <p class="text-sm text-slate-500 mt-1">Masuk untuk memantau perangkat dan mengelola voucher hotspot.</p>
+                <p class="text-xs text-slate-600">Masuk untuk memantau perangkat, trafik jaringan, dan mengelola voucher hotspot.</p>
             </div>
 
-            <div id="loginErrorBox" class="hidden mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-start gap-2" role="alert">
+            <div id="loginErrorBox" class="hidden mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/25 text-red-700 text-xs font-medium flex items-start gap-2" role="alert">
                 <i class="fa-solid fa-circle-xmark mt-0.5 shrink-0"></i>
                 <span id="loginErrorText">Username atau password salah.</span>
             </div>
@@ -96,18 +187,18 @@
             <form id="loginForm" onsubmit="submitLogin(event)" class="space-y-4">
                 <div>
                     <label for="loginUser" class="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
-                    <input type="text" id="loginUser" autocomplete="username" placeholder="Masukkan username" class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition-colors">
+                    <input type="text" id="loginUser" autocomplete="username" placeholder="Masukkan username" class="liquid-input w-full rounded-xl px-3.5 py-2.5 text-sm text-slate-900 outline-none">
                 </div>
                 <div>
                     <label for="loginPass" class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
                     <div class="relative">
-                        <input type="password" id="loginPass" autocomplete="current-password" placeholder="Masukkan password" class="w-full bg-white border border-slate-300 rounded-lg pl-3.5 pr-10 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition-colors">
+                        <input type="password" id="loginPass" autocomplete="current-password" placeholder="Masukkan password" class="liquid-input w-full rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-slate-900 outline-none">
                         <button type="button" onclick="togglePasswordVisibility('loginPass', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1" aria-label="Tampilkan password">
                             <i class="fa-regular fa-eye text-xs"></i>
                         </button>
                     </div>
                 </div>
-                <button type="submit" id="btnLoginSubmit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg text-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+                <button type="submit" id="btnLoginSubmit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition-colors shadow-[0_6px_20px_-4px_rgba(37,99,235,0.45)] disabled:opacity-60 disabled:cursor-not-allowed">
                     Masuk ke Panel
                 </button>
             </form>
@@ -115,82 +206,106 @@
     </div>
 
     <!-- MODAL PENGATURAN PANEL -->
-    <div id="settingsPanelModal" class="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('settingsPanelModal')">
-        <div class="bg-white border border-slate-200 w-full max-w-sm rounded-2xl shadow-xl overflow-hidden" onclick="event.stopPropagation()">
-            <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center">
+    <div id="settingsPanelModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('settingsPanelModal')">
+        <div class="liquid-glass-strong w-full max-w-sm rounded-[24px] overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 border-b border-slate-900/10 flex justify-between items-center">
                 <h3 class="font-semibold text-sm text-slate-900">Pengaturan Sistem</h3>
-                <button type="button" onclick="hideEl('settingsPanelModal')" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition-colors"><i class="fa-solid fa-xmark text-sm"></i></button>
+                <button type="button" onclick="hideEl('settingsPanelModal')" class="w-8 h-8 rounded-xl text-slate-500 hover:bg-white/70 flex items-center justify-center transition-colors"><i class="fa-solid fa-xmark text-sm"></i></button>
             </div>
             <div class="p-5 space-y-2.5">
-                <button type="button" onclick="openChangePasswordModal(); hideEl('settingsPanelModal');" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs py-2.5 px-4 rounded-lg flex items-center justify-center gap-2 transition-colors">
+                <button type="button" onclick="openChangePasswordModal(); hideEl('settingsPanelModal');" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs">
                     <i class="fa-solid fa-key"></i> Ubah Password Web Panel
                 </button>
-                <button type="button" id="btnOpenSystemLogs" onclick="bukaModalLogTraceManual(); hideEl('settingsPanelModal');" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2.5 px-4 rounded-lg flex items-center justify-center gap-2 transition-colors admin-only hidden">
+                <button type="button" id="btnInstallPwaSettings" onclick="triggerPwaInstall(); hideEl('settingsPanelModal');" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs">
+                    <i class="fa-solid fa-download"></i> Install Aplikasi di Chrome
+                </button>
+                <button type="button" id="btnOpenSystemLogs" onclick="bukaModalLogTraceManual(); hideEl('settingsPanelModal');" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs admin-only hidden">
                     <i class="fa-solid fa-terminal"></i> Buka Full Logs Trace
                 </button>
             </div>
         </div>
     </div>
 
+    <!-- MODAL PANDUAN INSTALL PWA -->
+    <div id="pwaGuideModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('pwaGuideModal')">
+        <div class="liquid-glass-strong w-full max-w-sm rounded-[24px] p-6" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between mb-3">
+                <h3 id="pwaGuideTitle" class="font-bold text-base text-slate-900">Pasang Aplikasi Administrator</h3>
+                <button type="button" onclick="hideEl('pwaGuideModal')" class="w-8 h-8 rounded-xl text-slate-500 hover:bg-white/70 flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
+            </div>
+            <div id="pwaGuideBody" class="text-xs text-slate-600 space-y-2 leading-relaxed"></div>
+            <button type="button" onclick="hideEl('pwaGuideModal')" class="mt-5 w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2.5 rounded-xl">Mengerti</button>
+        </div>
+    </div>
+
     <!-- MODAL UBAH PASSWORD (PENGGANTI prompt()) -->
-    <div id="changePasswordModal" class="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('changePasswordModal')">
-        <div class="bg-white border border-slate-200 w-full max-w-sm rounded-2xl shadow-xl overflow-hidden" onclick="event.stopPropagation()">
-            <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center">
+    <div id="changePasswordModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('changePasswordModal')">
+        <div class="liquid-glass-strong w-full max-w-sm rounded-[24px] overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 border-b border-slate-900/10 flex justify-between items-center">
                 <h3 class="font-semibold text-sm text-slate-900">Ubah Password Panel</h3>
-                <button type="button" onclick="hideEl('changePasswordModal')" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition-colors"><i class="fa-solid fa-xmark text-sm"></i></button>
+                <button type="button" onclick="hideEl('changePasswordModal')" class="w-8 h-8 rounded-xl text-slate-500 hover:bg-white/70 flex items-center justify-center transition-colors"><i class="fa-solid fa-xmark text-sm"></i></button>
             </div>
             <form onsubmit="submitChangePassword(event)" class="p-5 space-y-3.5">
-                <div id="changePassErrorBox" class="hidden p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
+                <div id="changePassErrorBox" class="hidden p-2.5 rounded-xl bg-red-500/10 border border-red-500/25 text-red-700 text-xs font-medium"></div>
                 <div>
                     <label for="cpOldPass" class="block text-xs font-semibold text-slate-700 mb-1">Password Lama</label>
-                    <input type="password" id="cpOldPass" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-600">
+                    <input type="password" id="cpOldPass" required class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
                 </div>
                 <div>
                     <label for="cpNewPass" class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
-                    <input type="password" id="cpNewPass" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-600">
+                    <input type="password" id="cpNewPass" required class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
                 </div>
                 <div>
                     <label for="cpConfirmPass" class="block text-xs font-semibold text-slate-700 mb-1">Konfirmasi Password Baru</label>
-                    <input type="password" id="cpConfirmPass" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-600">
+                    <input type="password" id="cpConfirmPass" required class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="hideEl('changePasswordModal')" class="px-4 py-2 text-xs font-semibold text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50">Batal</button>
-                    <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg">Simpan Password</button>
+                    <button type="button" onclick="hideEl('changePasswordModal')" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white/70 border border-slate-200 rounded-xl hover:bg-white">Batal</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs">Simpan Password</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- MODAL LOG TRACE ADMIN -->
-    <div id="adminLogModal" class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('adminLogModal')">
-        <div class="bg-white border border-slate-200 w-full max-w-3xl rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[85vh]" onclick="event.stopPropagation()">
-            <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center">
+    <div id="adminLogModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('adminLogModal')">
+        <div class="liquid-glass-strong w-full max-w-3xl rounded-[24px] overflow-hidden flex flex-col max-h-[85vh]" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 border-b border-slate-900/10 flex justify-between items-center">
                 <div>
                     <h3 class="font-semibold text-sm text-slate-900">System & Webhook Logs Trace</h3>
                     <p class="text-xs text-slate-500 mt-0.5">50 KB terakhir dari log aktivitas server</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button" onclick="bukaModalLogTraceManual()" class="px-3 py-1.5 text-xs font-semibold text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50"><i class="fa-solid fa-rotate mr-1"></i> Muat Ulang</button>
-                    <button type="button" onclick="hideEl('adminLogModal')" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
+                    <button type="button" onclick="bukaModalLogTraceManual()" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/80 border border-slate-200 rounded-xl hover:bg-white"><i class="fa-solid fa-rotate mr-1"></i> Muat Ulang</button>
+                    <button type="button" onclick="hideEl('adminLogModal')" class="w-8 h-8 rounded-xl text-slate-500 hover:bg-white/70 flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
                 </div>
             </div>
-            <div class="p-4 bg-slate-950 flex-1 overflow-hidden">
-                <textarea id="adminLogContentTextarea" readonly class="w-full h-[55vh] bg-slate-950 text-emerald-400 font-mono text-xs leading-relaxed outline-none resize-none"></textarea>
+            <div class="p-4 bg-slate-950/95 flex-1 overflow-hidden">
+                <textarea id="adminLogContentTextarea" readonly class="w-full h-[55vh] bg-transparent text-emerald-400 font-mono text-xs leading-relaxed outline-none resize-none"></textarea>
             </div>
         </div>
     </div>
 
-    <!-- DETAIL DEVICE MONITOR MODAL -->
-    <div id="deviceHistoryModal" class="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('deviceHistoryModal')">
-        <div class="bg-white border border-slate-200 w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden flex flex-col" onclick="event.stopPropagation()">
-            <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center">
-                <div>
-                    <h3 id="modalDeviceTitle" class="font-semibold text-base text-slate-900">Detail Sesi Perangkat</h3>
-                    <p id="modalDeviceMac" class="text-xs font-mono text-slate-500 mt-0.5">MAC: --</p>
+    <!-- DETAIL DEVICE MONITOR MODAL (LEBIH DETAIL) -->
+    <div id="deviceHistoryModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('deviceHistoryModal')">
+        <div class="liquid-glass-strong w-full max-w-3xl rounded-[26px] overflow-hidden flex flex-col max-h-[88vh]" onclick="event.stopPropagation()">
+            <div class="px-6 py-4 border-b border-slate-900/10 flex justify-between items-center gap-4">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="mdIconBox" class="w-10 h-10 rounded-2xl bg-blue-600/10 border border-blue-600/20 text-blue-700 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-laptop text-sm"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="modalDeviceTitle" class="font-bold text-base text-slate-900 truncate">Detail Sesi Perangkat</h3>
+                        <p id="modalDeviceSubtitle" class="text-xs font-mono text-slate-500 mt-0.5 truncate">MAC: --</p>
+                    </div>
                 </div>
-                <button type="button" onclick="hideEl('deviceHistoryModal')" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span id="mdStatusText" class="text-xs font-semibold text-slate-600">Offline</span>
+                    <button type="button" onclick="hideEl('deviceHistoryModal')" class="w-8 h-8 rounded-xl text-slate-500 hover:bg-white/70 flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
+                </div>
             </div>
-            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+
+            <div class="px-6 py-4 bg-white/45 border-b border-slate-900/10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-xs">
                 <div>
                     <span class="text-slate-500 block mb-0.5">IP Address</span>
                     <span id="mdIP" class="font-mono font-semibold text-slate-900 tabular-nums">-</span>
@@ -198,6 +313,14 @@
                 <div>
                     <span class="text-slate-500 block mb-0.5">Hardware</span>
                     <span id="mdHw" class="font-mono font-semibold text-slate-900 truncate block">Unknown</span>
+                </div>
+                <div>
+                    <span class="text-slate-500 block mb-0.5">Owner</span>
+                    <span id="mdOwner" class="font-semibold text-slate-900 truncate block">-</span>
+                </div>
+                <div>
+                    <span class="text-slate-500 block mb-0.5">Total Uptime</span>
+                    <span id="mdUptime" class="font-mono font-semibold text-slate-900 tabular-nums">-</span>
                 </div>
                 <div>
                     <span class="text-slate-500 block mb-0.5">Sisa Kuota</span>
@@ -208,114 +331,193 @@
                     <span id="mdUsed" class="font-mono font-semibold text-emerald-700 tabular-nums">-</span>
                 </div>
             </div>
-            <div class="p-4 overflow-y-auto max-h-[45vh] bg-white">
+
+            <div class="px-6 py-2.5 bg-white/30 border-b border-slate-900/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
+                <span>Identity: <strong id="mdIdentity" class="text-slate-900 font-medium">-</strong></span>
+                <span>Aktivitas Terakhir: <strong id="mdLastActivity" class="font-mono text-slate-900">-</strong></span>
+            </div>
+
+            <div class="p-5 overflow-y-auto flex-1 bg-white/55">
                 <table class="min-w-full text-xs text-left">
                     <thead>
-                        <tr class="border-b border-slate-200 text-slate-500 font-semibold">
+                        <tr class="border-b border-slate-900/10 text-slate-500 font-semibold">
                             <th class="py-2.5 px-3">Waktu Masuk</th>
                             <th class="py-2.5 px-3">Waktu Keluar</th>
-                            <th class="py-2.5 px-3 text-right">Status Sesi</th>
+                            <th class="py-2.5 px-3">IP Sesi</th>
+                            <th class="py-2.5 px-3 text-right">Durasi</th>
+                            <th class="py-2.5 px-3 text-right">Status</th>
                         </tr>
                     </thead>
-                    <tbody id="modalHistoryTableBody" class="font-mono tabular-nums divide-y divide-slate-100"></tbody>
+                    <tbody id="modalHistoryTableBody" class="font-mono tabular-nums divide-y divide-slate-900/5"></tbody>
                 </table>
             </div>
         </div>
     </div>
 
     <!-- PREVIEW GAMBAR MODAL BUKTI TRANSFER -->
-    <div id="qrPreviewModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-50 hidden p-4" onclick="hideEl('qrPreviewModal')">
-        <div class="bg-white p-5 rounded-2xl max-w-md w-full border border-slate-200 shadow-xl" onclick="event.stopPropagation()">
+    <div id="qrPreviewModal" class="fixed inset-0 bg-slate-900/45 backdrop-blur-md flex items-center justify-center z-50 hidden p-4" onclick="hideEl('qrPreviewModal')">
+        <div class="liquid-glass-strong p-5 rounded-[24px] max-w-md w-full" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center mb-3">
                 <span class="text-sm font-semibold text-slate-900">Preview Bukti Transfer</span>
-                <button type="button" onclick="hideEl('qrPreviewModal')" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
+                <button type="button" onclick="hideEl('qrPreviewModal')" class="w-8 h-8 rounded-xl text-slate-500 hover:bg-white/70 flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
             </div>
-            <div class="bg-slate-100 p-2 rounded-xl border border-slate-200 w-full flex items-center justify-center min-h-[200px]">
-                <img id="imgModalQrTarget" src="" alt="Bukti transfer pembayaran" referrerpolicy="no-referrer" class="w-full max-h-80 object-contain mx-auto rounded-lg">
+            <div class="bg-slate-900/5 p-2 rounded-2xl border border-white/80 w-full flex items-center justify-center min-h-[200px]">
+                <img id="imgModalQrTarget" src="" alt="Bukti transfer pembayaran" referrerpolicy="no-referrer" class="w-full max-h-80 object-contain mx-auto rounded-xl">
             </div>
         </div>
     </div>
 
     <!-- APP WORKSPACE SHELL -->
-    <div id="appShell" class="min-h-screen flex flex-col lg:flex-row hidden">
-        <!-- LEFT SIDEBAR (DESKTOP) -->
-        <aside class="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 bg-white border-r border-slate-200 sticky top-0 h-screen">
-            <div class="h-16 px-5 flex items-center border-b border-slate-200">
-                <span class="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">Hesya Center</span>
+    <div id="appShell" class="min-h-screen flex flex-col lg:flex-row hidden lg:p-4 lg:gap-4 max-w-[1600px] mx-auto">
+        <!-- FLOATING GLASS SIDEBAR (DESKTOP) -->
+        <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 liquid-glass rounded-[26px] sticky top-4 h-[calc(100vh-2rem)] overflow-hidden">
+            <div class="h-16 px-4 flex items-center gap-3 border-b border-slate-900/8">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 text-white flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(37,99,235,0.5),inset_0_1px_0_rgba(255,255,255,0.45)] shrink-0">
+                    <span class="font-extrabold text-xs tracking-tighter select-none">HS</span>
+                </div>
+                <div class="min-w-0">
+                    <span class="block text-sm font-bold tracking-tight text-slate-900 truncate">Administrator</span>
+                    <span class="block text-[11px] font-medium text-blue-700 truncate">Hanya di dalam rumah</span>
+                </div>
             </div>
             <nav class="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Navigasi Utama">
-                <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0">
+                <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 transition-colors whitespace-nowrap shrink-0">
                     <i class="fa-solid fa-desktop w-4 text-center"></i>
                     <span>Monitor Perangkat</span>
                 </button>
-                <button type="button" onclick="switchTab('user-manager'); loadMktkUserManagerList();" id="nav-user-manager" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0">
+                <button type="button" onclick="switchTab('user-manager'); loadMktkUserManagerList();" id="nav-user-manager" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 transition-colors whitespace-nowrap shrink-0">
                     <i class="fa-solid fa-ticket w-4 text-center"></i>
                     <span>Manajemen Voucher</span>
                 </button>
-                <button type="button" onclick="switchTab('pembayaran-portal')" id="nav-pembayaran-portal" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0">
+                <button type="button" onclick="switchTab('pembayaran-portal')" id="nav-pembayaran-portal" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 transition-colors whitespace-nowrap shrink-0">
                     <i class="fa-solid fa-receipt w-4 text-center"></i>
                     <span>Portal Pembayaran</span>
                 </button>
-                <button type="button" onclick="switchTab('users')" id="nav-users" class="nav-item admin-only hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0">
+                <button type="button" onclick="switchTab('users')" id="nav-users" class="nav-item admin-only hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 transition-colors whitespace-nowrap shrink-0">
                     <i class="fa-solid fa-users w-4 text-center"></i>
                     <span>Pelanggan Web</span>
                 </button>
-                <button type="button" onclick="switchTab('mac-history'); loadMacHistoryList();" id="nav-mac-history" class="nav-item admin-only hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0">
+                <button type="button" onclick="switchTab('mac-history'); loadMacHistoryList();" id="nav-mac-history" class="nav-item admin-only hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 transition-colors whitespace-nowrap shrink-0">
                     <i class="fa-solid fa-microchip w-4 text-center"></i>
                     <span>Riwayat MAC</span>
                 </button>
             </nav>
-            <div class="p-4 border-t border-slate-200 text-xs text-slate-500 space-y-1">
+            <div class="p-4 border-t border-slate-900/8 bg-white/35 text-xs text-slate-600 space-y-0.5">
                 <div id="sidebarAccountName" class="font-semibold text-slate-900 truncate">-</div>
                 <div id="roleLabel" class="text-slate-500">Memuat sesi...</div>
             </div>
         </aside>
 
         <!-- MAIN VIEWPORT -->
-        <div class="flex-1 flex flex-col min-w-0 pb-20 lg:pb-8">
-            <!-- TOP BAR (STRICT 3-ZONE CONTRACT) -->
-            <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-8 sticky top-0 z-30">
-                <!-- Zone 1: Brand wordmark on mobile, Section breadcrumb on desktop -->
-                <div class="flex items-center min-w-0">
-                    <span class="lg:hidden text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">Hesya Center</span>
+        <div class="flex-1 flex flex-col min-w-0 pb-20 lg:pb-4 gap-4 p-3 sm:p-4 lg:p-0">
+            <!-- FLOATING GLASS TOP BAR (STRICT 3-ZONE CONTRACT) -->
+            <header class="h-16 liquid-glass rounded-[22px] px-4 sm:px-6 flex items-center justify-between gap-4 sm:gap-8 sticky top-3 lg:top-4 z-30">
+                <!-- Zone 1 -->
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="lg:hidden w-8 h-8 rounded-xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 text-white flex items-center justify-center shadow-xs shrink-0">
+                        <span class="font-extrabold text-[11px] tracking-tighter select-none">HS</span>
+                    </div>
+                    <div class="lg:hidden min-w-0">
+                        <span class="block text-sm font-bold tracking-tight text-slate-900 truncate">Administrator</span>
+                        <span class="block text-[10px] font-medium text-blue-700 truncate">Hanya di dalam rumah</span>
+                    </div>
                     <span id="headerSectionTitle" class="hidden lg:inline text-sm font-semibold text-slate-900 whitespace-nowrap truncate">Monitor Perangkat</span>
                 </div>
 
-                <!-- Zone 2: Unboxed contextual live summary -->
-                <div class="hidden sm:flex items-center gap-2 text-xs text-slate-500 whitespace-nowrap shrink-0 tabular-nums">
-                    <span class="text-emerald-700 font-semibold"><span id="activeCounter">0</span> perangkat aktif</span>
+                <!-- Zone 2 -->
+                <div class="hidden sm:flex items-center gap-2 text-xs text-slate-600 whitespace-nowrap shrink-0 tabular-nums">
+                    <span class="text-emerald-700 font-semibold"><span id="activeCounter">0</span> perangkat online</span>
                     <span aria-hidden="true">·</span>
                     <span id="headerRoleText">Sesi aktif</span>
                 </div>
 
-                <!-- Zone 3: Single-line primary controls -->
+                <!-- Zone 3 -->
                 <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" onclick="showEl('settingsPanelModal')" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0">
+                    <button type="button" id="btnInstallPwaHeader" onclick="triggerPwaInstall()" class="hidden px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs">
+                        <i class="fa-solid fa-download mr-1.5"></i>Install App
+                    </button>
+                    <button type="button" onclick="showEl('settingsPanelModal')" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shrink-0 shadow-xs">
                         <i class="fa-solid fa-sliders mr-1.5"></i>Pengaturan
                     </button>
-                    <button type="button" onclick="submitLogout()" class="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-600 hover:text-white transition-colors whitespace-nowrap shrink-0">
+                    <button type="button" onclick="submitLogout()" class="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-600 hover:text-white transition-colors whitespace-nowrap shrink-0">
                         <i class="fa-solid fa-right-from-bracket mr-1"></i>Keluar
                     </button>
                 </div>
             </header>
 
-            <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+            <main class="flex-1 space-y-4">
+                <!-- LIVE SYSTEM CLOCK, SERVER UPTIME (AUG 2020), SPEED & MULTI-UNIT DATA USAGE -->
+                <section id="liveSystemTelemetryBar" class="liquid-glass rounded-[22px] overflow-hidden">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-900/8">
+                        <div class="p-4 sm:px-5">
+                            <span class="text-xs text-slate-500 flex items-center gap-1.5 mb-1">
+                                <i class="fa-regular fa-clock text-blue-600 text-[11px]"></i> Waktu Server (WIB)
+                            </span>
+                            <span id="liveClockTime" class="font-mono font-bold text-sm text-slate-900 tabular-nums block">--:--:-- WIB</span>
+                            <span id="liveClockDate" class="text-[11px] text-slate-500 mt-0.5 block truncate">Memuat tanggal...</span>
+                        </div>
+                        <div class="p-4 sm:px-5">
+                            <span class="text-xs text-slate-500 flex items-center gap-1.5 mb-1">
+                                <i class="fa-solid fa-server text-emerald-600 text-[11px]"></i> Server Menyala (Agu 2020)
+                            </span>
+                            <span id="serverUptimeDisplay" class="font-mono font-bold text-sm text-slate-900 tabular-nums block">0 Tahun · 0 Hari</span>
+                            <span id="serverUptimeHMS" class="font-mono text-[11px] font-medium text-emerald-700 mt-0.5 tabular-nums block">0 Jam · 0 Menit · 0 Detik</span>
+                        </div>
+                        <div class="p-4 sm:px-5">
+                            <span class="text-xs text-slate-500 flex items-center gap-1.5 mb-1">
+                                <i class="fa-solid fa-gauge-high text-indigo-600 text-[11px]"></i> Kecepatan &amp; Latensi
+                            </span>
+                            <span id="liveSpeedValue" class="font-mono font-bold text-sm text-slate-900 tabular-nums block">0.00 Mbps</span>
+                            <span id="liveLatencyText" class="font-mono text-[11px] text-slate-500 mt-0.5 tabular-nums block truncate">Ping Server: -- ms</span>
+                        </div>
+                        <div class="p-4 sm:px-5">
+                            <span class="text-xs text-slate-500 flex items-center gap-1.5 mb-1">
+                                <i class="fa-solid fa-database text-sky-600 text-[11px]"></i> Total Penggunaan Data
+                            </span>
+                            <span id="totalUsagePrimary" class="font-mono font-bold text-sm text-emerald-700 tabular-nums block">0.00 MB</span>
+                            <span id="totalUsageScale" class="font-mono text-[11px] text-slate-500 mt-0.5 tabular-nums block truncate">0 MB · 0 GB · 0 TB</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ADMIN OVERVIEW TELEMETRY STRIP -->
+                <section id="adminOverviewStrip" class="liquid-glass rounded-[22px] hidden overflow-hidden">
+                    <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-900/8">
+                        <div class="p-4 sm:px-5">
+                            <span class="text-xs text-slate-500 block mb-1">Perangkat Online / Total</span>
+                            <span id="admStatDevices" class="font-mono font-semibold text-sm text-slate-900 tabular-nums">0 / 0</span>
+                        </div>
+                        <div class="p-4 sm:px-5">
+                            <span class="text-xs text-slate-500 block mb-1">Akumulasi Trafik</span>
+                            <span id="admStatTraffic" class="font-mono font-semibold text-sm text-emerald-700 tabular-nums">0.00 MB</span>
+                        </div>
+                        <div class="p-4 sm:px-5">
+                            <span class="text-xs text-slate-500 block mb-1">Customer Terdaftar</span>
+                            <span id="admStatCustomers" class="font-mono font-semibold text-sm text-blue-700 tabular-nums">0 Akun</span>
+                        </div>
+                        <div class="p-4 sm:px-5">
+                            <span class="text-xs text-slate-500 block mb-1">Antrean Pending</span>
+                            <span id="admStatPending" class="font-mono font-semibold text-sm text-amber-700 tabular-nums">0 Item</span>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- CUSTOMER SUMMARY STRIP -->
-                <section id="customerSummary" class="bg-white rounded-xl border border-slate-200 hidden overflow-hidden">
-                    <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-                        <div class="p-4">
+                <section id="customerSummary" class="liquid-glass rounded-[22px] hidden overflow-hidden">
+                    <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-900/8">
+                        <div class="p-4 sm:px-5">
                             <span class="text-xs text-slate-500 block mb-1">Masa Aktif</span>
                             <span id="sumExpired" class="font-mono font-semibold text-sm text-slate-900 tabular-nums">-</span>
                         </div>
-                        <div class="p-4">
+                        <div class="p-4 sm:px-5">
                             <span class="text-xs text-slate-500 block mb-1">Total Trafik</span>
                             <span id="sumTraffic" class="font-mono font-semibold text-sm text-emerald-700 tabular-nums">0.00 MB</span>
                         </div>
-                        <div class="p-4">
+                        <div class="p-4 sm:px-5">
                             <span class="text-xs text-slate-500 block mb-1">Kuota Voucher</span>
                             <span id="sumLimitVoucher" class="font-mono font-semibold text-sm text-blue-700 tabular-nums">0 / 0</span>
                         </div>
-                        <div class="p-4">
+                        <div class="p-4 sm:px-5">
                             <span class="text-xs text-slate-500 block mb-1">Biaya Bulanan</span>
                             <span id="sumHargaBulanan" class="font-mono font-semibold text-sm text-slate-900 tabular-nums">Rp 0</span>
                         </div>
@@ -324,68 +526,76 @@
 
                 <!-- TAB 1: HOME MONITOR -->
                 <div id="content-home" class="tab-content space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="liquid-glass rounded-[20px] p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div class="relative flex-1 max-w-md">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                            <input type="text" id="monitorSearchInput" oninput="applyMonitorFilters()" placeholder="Cari username, MAC, IP, atau perangkat..." class="w-full bg-white border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-600">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="monitorSearchInput" oninput="applyMonitorFilters()" placeholder="Cari username, MAC, IP, perangkat, atau owner..." class="liquid-input w-full rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 outline-none">
                         </div>
-                        <div class="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg self-start sm:self-auto">
-                            <button type="button" onclick="setMonitorFilter('all')" id="filter-all" class="monitor-filter-btn px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-xs transition-colors whitespace-nowrap shrink-0">Semua</button>
-                            <button type="button" onclick="setMonitorFilter('online')" id="filter-online" class="monitor-filter-btn px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">Online</button>
-                            <button type="button" onclick="setMonitorFilter('offline')" id="filter-offline" class="monitor-filter-btn px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">Offline</button>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <select id="monitorSortSelect" onchange="applyMonitorFilters()" class="liquid-input rounded-xl px-3 py-2 text-xs font-medium text-slate-700 outline-none">
+                                <option value="activity">Urutkan: Aktivitas Terbaru</option>
+                                <option value="traffic">Urutkan: Kuota Terbesar</option>
+                                <option value="name">Urutkan: Nama A–Z</option>
+                            </select>
+                            <div class="liquid-segment flex items-center gap-1 p-1 rounded-xl">
+                                <button type="button" onclick="setMonitorFilter('all')" id="filter-all" class="monitor-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-xs transition-colors whitespace-nowrap shrink-0">Semua</button>
+                                <button type="button" onclick="setMonitorFilter('online')" id="filter-online" class="monitor-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">Online</button>
+                                <button type="button" onclick="setMonitorFilter('offline')" id="filter-offline" class="monitor-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">Offline</button>
+                            </div>
                         </div>
                     </div>
+
                     <div id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
                 </div>
 
                 <!-- TAB 2: PELANGGAN WEB (ADMIN ONLY) -->
-                <div id="content-users" class="tab-content hidden space-y-6">
-                    <div class="bg-white p-5 rounded-xl border border-slate-200">
+                <div id="content-users" class="tab-content hidden space-y-5">
+                    <div class="liquid-glass p-6 rounded-[24px]">
                         <div class="flex items-center justify-between mb-4">
                             <div>
                                 <h3 class="text-sm font-semibold text-slate-900">Kelola Akun Pelanggan Web</h3>
                                 <p class="text-xs text-slate-500 mt-0.5">Tambahkan atau perbarui kredensial, batas perangkat, dan masa aktif pelanggan.</p>
                             </div>
-                            <button type="button" onclick="resetCustomerForm()" class="px-3 py-1.5 text-xs font-semibold text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50">Reset Form</button>
+                            <button type="button" onclick="resetCustomerForm()" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors">Reset Form</button>
                         </div>
                         <input type="hidden" id="oldUsername">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Username Web</label>
-                                <input type="text" id="newCustUser" placeholder="contoh: rozy" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="text" id="newCustUser" placeholder="contoh: rozy" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Password Web</label>
-                                <input type="text" id="newCustPass" placeholder="Password login" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="text" id="newCustPass" placeholder="Password login" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Alamat Email</label>
-                                <input type="email" id="newCustEmail" placeholder="email@domain.com" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="email" id="newCustEmail" placeholder="email@domain.com" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Penanda Komen (Pisah Koma)</label>
-                                <input type="text" id="allowedUsersList" placeholder="contoh: Rozy, Keluarga" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="text" id="allowedUsersList" placeholder="contoh: Rozy, Keluarga" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Profil Diizinkan (Pisah Koma)</label>
-                                <input type="text" id="allowedProfilesList" placeholder="contoh: Family, PPP" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium outline-none focus:border-blue-600">
+                                <input type="text" id="allowedProfilesList" placeholder="contoh: Family, PPP" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-medium outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Maks Limit User</label>
-                                <input type="number" id="maxUserLimitInput" placeholder="5" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="number" id="maxUserLimitInput" placeholder="5" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Harga Per Bulan (Rp)</label>
-                                <input type="number" id="newCustHarga" placeholder="150000" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="number" id="newCustHarga" placeholder="150000" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
                             <div class="grid grid-cols-2 gap-2">
                                 <div>
                                     <label class="block text-xs font-medium text-slate-700 mb-1">Waktu Tunggu</label>
-                                    <input type="number" id="newCustTimeoutNilai" placeholder="60" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                    <input type="number" id="newCustTimeoutNilai" placeholder="60" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-700 mb-1">Satuan</label>
-                                    <select id="newCustTimeoutSatuan" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                    <select id="newCustTimeoutSatuan" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                                         <option value="menit">Menit</option>
                                         <option value="jam">Jam</option>
                                     </select>
@@ -393,51 +603,51 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Masa Aktif (Kosongkan = Unlimited)</label>
-                                <input type="datetime-local" id="expDateValue" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="datetime-local" id="expDateValue" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
                         </div>
                         <div class="mt-4 flex justify-end">
-                            <button type="button" onclick="createUser()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2.5 rounded-lg transition-colors">Simpan Data Customer</button>
+                            <button type="button" onclick="createUser()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-xs">Simpan Data Customer</button>
                         </div>
                     </div>
 
-                    <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-                        <table class="min-w-full divide-y divide-slate-200 text-xs text-left">
+                    <div class="liquid-glass rounded-[24px] overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
                             <thead>
-                                <tr class="bg-slate-50 text-slate-600 font-semibold">
-                                    <th class="py-3 px-4">Username</th>
-                                    <th class="py-3 px-4">Password</th>
-                                    <th class="py-3 px-4">Email</th>
-                                    <th class="py-3 px-4">Penanda</th>
-                                    <th class="py-3 px-4">Profil</th>
-                                    <th class="py-3 px-4 text-right">Limit</th>
-                                    <th class="py-3 px-4 text-right">Harga</th>
-                                    <th class="py-3 px-4">Tunggu</th>
-                                    <th class="py-3 px-4">Masa Aktif</th>
-                                    <th class="py-3 px-4 text-right">Aksi</th>
+                                <tr class="bg-white/40 text-slate-600 font-semibold">
+                                    <th class="py-3.5 px-4">Username</th>
+                                    <th class="py-3.5 px-4">Password</th>
+                                    <th class="py-3.5 px-4">Email</th>
+                                    <th class="py-3.5 px-4">Penanda</th>
+                                    <th class="py-3.5 px-4">Profil</th>
+                                    <th class="py-3.5 px-4 text-right">Limit</th>
+                                    <th class="py-3.5 px-4 text-right">Harga</th>
+                                    <th class="py-3.5 px-4">Tunggu</th>
+                                    <th class="py-3.5 px-4">Masa Aktif</th>
+                                    <th class="py-3.5 px-4 text-right">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody id="webUsersTableBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+                            <tbody id="webUsersTableBody" class="divide-y divide-slate-900/5 tabular-nums"></tbody>
                         </table>
                     </div>
                 </div>
 
                 <!-- TAB 3: USER MANAGER -->
-                <div id="content-user-manager" class="tab-content hidden space-y-6">
-                    <div id="uiVoucherLimitWarning" class="hidden bg-red-50 border border-red-200 rounded-xl p-3.5 text-xs font-medium text-red-700 flex items-center gap-2.5">
+                <div id="content-user-manager" class="tab-content hidden space-y-5">
+                    <div id="uiVoucherLimitWarning" class="hidden liquid-glass bg-red-500/10 border-red-500/25 rounded-[18px] p-3.5 text-xs font-medium text-red-700 flex items-center gap-2.5">
                         <i class="fa-solid fa-triangle-exclamation"></i>
                         <span id="lblWarningLimitText">Slot kuota perangkat penuh.</span>
                     </div>
 
-                    <div class="bg-white p-5 rounded-xl border border-slate-200">
+                    <div class="liquid-glass p-6 rounded-[24px]">
                         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                             <h3 id="lblMktkFormTitleHeader" class="text-sm font-semibold text-slate-900">Buat Voucher Hotspot</h3>
-                            <div class="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-                                <label class="px-3 py-1 text-xs font-semibold rounded-md cursor-pointer flex items-center gap-1.5 text-slate-700 has-[:checked]:bg-white has-[:checked]:text-slate-900 has-[:checked]:shadow-xs">
+                            <div class="liquid-segment flex items-center gap-1 p-1 rounded-xl">
+                                <label class="px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1.5 text-slate-700 has-[:checked]:bg-white has-[:checked]:text-slate-900 has-[:checked]:shadow-xs">
                                     <input type="radio" name="mktkVoucherMode" id="mktkRadioUp" value="up" checked onclick="switchVoucherMode('up')" class="sr-only">
                                     Mode User/Pass
                                 </label>
-                                <label class="px-3 py-1 text-xs font-semibold rounded-md cursor-pointer flex items-center gap-1.5 text-slate-700 has-[:checked]:bg-white has-[:checked]:text-slate-900 has-[:checked]:shadow-xs">
+                                <label class="px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1.5 text-slate-700 has-[:checked]:bg-white has-[:checked]:text-slate-900 has-[:checked]:shadow-xs">
                                     <input type="radio" name="mktkVoucherMode" id="mktkRadioMac" value="mac" onclick="switchVoucherMode('mac')" class="sr-only">
                                     Mode MAC
                                 </label>
@@ -447,51 +657,51 @@
                         <input type="hidden" id="txtMktkIsEditMode" value="false">
                         <input type="hidden" id="txtMktkOldName" value="">
 
-                        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-3.5 items-end">
                             <div id="wrapperTargetCustomer" class="hidden">
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Customer Pemilik</label>
-                                <select id="mktkTargetCustomer" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600" onchange="adaptAdminFormToCustomer()"></select>
+                                <select id="mktkTargetCustomer" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none" onchange="adaptAdminFormToCustomer()"></select>
                             </div>
                             <div>
                                 <label id="lblUsernameDynamic" class="block text-xs font-medium text-slate-700 mb-1">Nama User</label>
-                                <input type="text" id="mktkVoucherName" placeholder="Username" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono outline-none focus:border-blue-600">
+                                <input type="text" id="mktkVoucherName" placeholder="Username" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono outline-none">
                             </div>
                             <div id="containerMktkPass">
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Password Hotspot</label>
-                                <input type="text" id="mktkVoucherPass" placeholder="Password" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono outline-none focus:border-blue-600">
+                                <input type="text" id="mktkVoucherPass" placeholder="Password" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono outline-none">
                             </div>
                             <div id="wrapperProfileAdmin">
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Profil</label>
-                                <input type="text" id="mktkVoucherProfileManual" placeholder="VIP" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="text" id="mktkVoucherProfileManual" placeholder="VIP" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
                             <div id="wrapperProfileCust" class="hidden">
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Pilih Profil</label>
-                                <select id="mktkVoucherProfileSelect" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600"></select>
+                                <select id="mktkVoucherProfileSelect" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none"></select>
                             </div>
                             <div>
                                 <label id="lblKomenDynamic" class="block text-xs font-medium text-slate-700 mb-1">Komentar Aturan</label>
-                                <input type="text" id="mktkVoucherCommentAdmin" placeholder="Komentar Aturan" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
-                                <select id="mktkVoucherCommentCustSelect" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium outline-none focus:border-blue-600 hidden"></select>
+                                <input type="text" id="mktkVoucherCommentAdmin" placeholder="Komentar Aturan" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
+                                <select id="mktkVoucherCommentCustSelect" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-medium outline-none hidden"></select>
                             </div>
                             <div class="md:col-span-4 hidden" id="suffixContainerCust">
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Keterangan Perangkat / Tambahan</label>
-                                <input type="text" id="mktkVoucherCommentSuffixCust" placeholder="Contoh: Kamar 12" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="text" id="mktkVoucherCommentSuffixCust" placeholder="Contoh: Kamar 12" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
                         </div>
 
                         <div class="mt-4 flex items-center justify-end gap-2">
-                            <button type="button" id="btnCancelEditMktk" onclick="resetMktkForm()" class="hidden px-4 py-2 text-xs font-semibold text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50">Batal Edit</button>
-                            <button type="button" id="btnSubmitMktkVoucherForm" onclick="executeAddMktkUser()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2.5 rounded-lg transition-colors">Kirim Data Voucher</button>
+                            <button type="button" id="btnCancelEditMktk" onclick="resetMktkForm()" class="hidden px-4 py-2 text-xs font-semibold text-slate-700 bg-white/75 border border-slate-200 rounded-xl hover:bg-white">Batal Edit</button>
+                            <button type="button" id="btnSubmitMktkVoucherForm" onclick="executeAddMktkUser()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-xs">Kirim Data Voucher</button>
                         </div>
                     </div>
 
-                    <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-                        <div class="px-4 py-3 border-b border-slate-200 bg-amber-50/60 flex items-center justify-between">
+                    <div class="liquid-glass rounded-[24px] overflow-x-auto">
+                        <div class="px-5 py-3.5 border-b border-slate-900/8 bg-amber-500/10 flex items-center justify-between">
                             <span class="text-xs font-semibold text-amber-900">Antrean Temporary / Pending Customer</span>
                         </div>
-                        <table class="min-w-full divide-y divide-slate-200 text-xs text-left">
+                        <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
                             <thead>
-                                <tr class="bg-slate-50 text-slate-600 font-semibold">
+                                <tr class="bg-white/40 text-slate-600 font-semibold">
                                     <th class="py-3 px-4">Pembuat</th>
                                     <th class="py-3 px-4">Nama User / MAC</th>
                                     <th class="py-3 px-4">Password</th>
@@ -501,17 +711,17 @@
                                     <th class="py-3 px-4 text-right">Tindakan</th>
                                 </tr>
                             </thead>
-                            <tbody id="tableMktkPendingBody" class="font-mono divide-y divide-slate-100 tabular-nums"></tbody>
+                            <tbody id="tableMktkPendingBody" class="font-mono divide-y divide-slate-900/5 tabular-nums"></tbody>
                         </table>
                     </div>
 
-                    <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-                        <div class="px-4 py-3 border-b border-slate-200 bg-slate-50">
+                    <div class="liquid-glass rounded-[24px] overflow-x-auto">
+                        <div class="px-5 py-3.5 border-b border-slate-900/8 bg-white/40">
                             <span class="text-xs font-semibold text-slate-800">Daftar Voucher Aktif / Permanen</span>
                         </div>
-                        <table class="min-w-full divide-y divide-slate-200 text-xs text-left">
+                        <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
                             <thead>
-                                <tr class="bg-slate-50 text-slate-600 font-semibold">
+                                <tr class="bg-white/30 text-slate-600 font-semibold">
                                     <th class="py-3 px-4">Pembuat</th>
                                     <th class="py-3 px-4">Nama User / MAC</th>
                                     <th class="py-3 px-4">Password</th>
@@ -521,38 +731,36 @@
                                     <th class="py-3 px-4 text-right">Tindakan</th>
                                 </tr>
                             </thead>
-                            <tbody id="tableMktkPermanentBody" class="font-mono divide-y divide-slate-100 tabular-nums"></tbody>
+                            <tbody id="tableMktkPermanentBody" class="font-mono divide-y divide-slate-900/5 tabular-nums"></tbody>
                         </table>
                     </div>
                 </div>
 
                 <!-- TAB 4: PORTAL PEMBAYARAN -->
-                <div id="content-pembayaran-portal" class="tab-content hidden space-y-6">
-                    <!-- FORM CUSTOMER UPLOAD BUKTI -->
-                    <div id="sectionCustomerPay" class="bg-white p-5 rounded-xl border border-slate-200 hidden">
+                <div id="content-pembayaran-portal" class="tab-content hidden space-y-5">
+                    <div id="sectionCustomerPay" class="liquid-glass p-6 rounded-[24px] hidden">
                         <h3 class="text-sm font-semibold text-slate-900 mb-3">Ajukan Bukti Pembayaran</h3>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-end">
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Nominal Transfer (Rp)</label>
-                                <input type="number" id="payNominal" placeholder="150000" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="number" id="payNominal" placeholder="150000" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Catatan</label>
-                                <input type="text" id="payCatatan" placeholder="Perpanjangan bulan ini" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="text" id="payCatatan" placeholder="Perpanjangan bulan ini" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Gambar Bukti Transfer</label>
-                                <input type="file" id="payFileBukti" accept="image/*" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs outline-none">
+                                <input type="file" id="payFileBukti" accept="image/*" class="liquid-input w-full rounded-xl px-2.5 py-1.5 text-xs outline-none">
                             </div>
                         </div>
                         <div class="mt-4 flex justify-end">
-                            <button type="button" onclick="submitPembayaranCustomer()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-5 py-2.5 rounded-lg transition-colors">Kirim Bukti Pembayaran</button>
+                            <button type="button" onclick="submitPembayaranCustomer()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-xs">Kirim Bukti Pembayaran</button>
                         </div>
                     </div>
 
-                    <!-- FORM VERIFIKASI ADMIN -->
-                    <div id="sectionAdminActionPay" class="bg-white p-5 rounded-xl border border-slate-200 hidden">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-200">
+                    <div id="sectionAdminActionPay" class="liquid-glass p-6 rounded-[24px] hidden">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-900/8">
                             <div>
                                 <h3 class="text-sm font-semibold text-slate-900">Verifikasi Pembayaran & Perpanjangan Masa Aktif</h3>
                                 <p class="text-xs text-slate-500 mt-0.5">Pilih transaksi di tabel bawah dengan tombol Proses, lalu tentukan masa aktif baru.</p>
@@ -562,24 +770,23 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
                             <div class="md:col-span-2">
                                 <label class="block text-xs font-medium text-slate-700 mb-1">ID Transaksi</label>
-                                <input type="text" id="admTargetPayId" readonly placeholder="Pilih transaksi" class="w-full bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono text-slate-700 outline-none">
+                                <input type="text" id="admTargetPayId" readonly placeholder="Pilih transaksi" class="w-full bg-slate-900/5 border border-slate-900/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-700 outline-none">
                             </div>
                             <div class="md:col-span-3">
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Metode Masa Aktif</label>
-                                <select id="admModePerpanjangan" onchange="togglePaymentExtendMode()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <select id="admModePerpanjangan" onchange="togglePaymentExtendMode()" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                                     <option value="durasi">Tambah Durasi Otomatis</option>
                                     <option value="tanggal">Pilih Tanggal Masa Aktif Baru</option>
                                 </select>
                             </div>
 
-                            <!-- MODE DURASI -->
                             <div id="admPayDurationGroup" class="md:col-span-4 grid grid-cols-2 gap-2">
                                 <div>
                                     <label class="block text-xs font-medium text-slate-700 mb-1">Satuan</label>
-                                    <select id="admTipeDurasi" onchange="updatePayExpiryPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                    <select id="admTipeDurasi" onchange="updatePayExpiryPreview()" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                                         <option value="hari">Hari</option>
                                         <option value="bulan">Bulan</option>
                                         <option value="tahun">Tahun</option>
@@ -588,19 +795,18 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-slate-700 mb-1">Jumlah</label>
-                                    <input type="number" id="admJumlahDurasi" min="1" value="30" oninput="updatePayExpiryPreview()" placeholder="30" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                    <input type="number" id="admJumlahDurasi" min="1" value="30" oninput="updatePayExpiryPreview()" placeholder="30" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                                 </div>
                             </div>
 
-                            <!-- MODE TANGGAL BARU LANGSUNG -->
                             <div id="admPayDateGroup" class="md:col-span-4 hidden">
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Tanggal Masa Aktif Baru</label>
-                                <input type="datetime-local" id="admExpiredDateBaru" onchange="updatePayExpiryPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:border-blue-600">
+                                <input type="datetime-local" id="admExpiredDateBaru" onchange="updatePayExpiryPreview()" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
 
                             <div class="md:col-span-3 flex gap-2">
-                                <button type="button" id="btnApprovePay" onclick="processAdminPayAction('approve')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition-colors whitespace-nowrap">Approve</button>
-                                <button type="button" id="btnRejectPay" onclick="processAdminPayAction('reject')" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition-colors whitespace-nowrap">Reject</button>
+                                <button type="button" id="btnApprovePay" onclick="processAdminPayAction('approve')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2.5 px-3 rounded-xl transition-colors whitespace-nowrap shadow-xs">Approve</button>
+                                <button type="button" id="btnRejectPay" onclick="processAdminPayAction('reject')" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs py-2.5 px-3 rounded-xl transition-colors whitespace-nowrap shadow-xs">Reject</button>
                             </div>
                         </div>
                         <div id="admPayPreviewBar" class="hidden mt-3 text-xs text-slate-600">
@@ -608,56 +814,56 @@
                         </div>
                     </div>
 
-                    <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-                        <table class="min-w-full divide-y divide-slate-200 text-xs text-left">
+                    <div class="liquid-glass rounded-[24px] overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
                             <thead>
-                                <tr class="bg-slate-50 text-slate-600 font-semibold">
-                                    <th class="py-3 px-4">Customer</th>
-                                    <th class="py-3 px-4 text-right">Nominal</th>
-                                    <th class="py-3 px-4">Catatan</th>
-                                    <th class="py-3 px-4">Bukti</th>
-                                    <th class="py-3 px-4">Status</th>
-                                    <th class="py-3 px-4">Durasi / Masa Aktif</th>
-                                    <th class="py-3 px-4">Tanggal Kirim</th>
-                                    <th class="py-3 px-4 text-right">Kelola</th>
+                                <tr class="bg-white/40 text-slate-600 font-semibold">
+                                    <th class="py-3.5 px-4">Customer</th>
+                                    <th class="py-3.5 px-4 text-right">Nominal</th>
+                                    <th class="py-3.5 px-4">Catatan</th>
+                                    <th class="py-3.5 px-4">Bukti</th>
+                                    <th class="py-3.5 px-4">Status</th>
+                                    <th class="py-3.5 px-4">Durasi / Masa Aktif</th>
+                                    <th class="py-3.5 px-4">Tanggal Kirim</th>
+                                    <th class="py-3.5 px-4 text-right">Kelola</th>
                                 </tr>
                             </thead>
-                            <tbody id="tablePembayaranBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+                            <tbody id="tablePembayaranBody" class="divide-y divide-slate-900/5 tabular-nums"></tbody>
                         </table>
                     </div>
                 </div>
 
                 <!-- TAB 5: RIWAYAT MAC (ADMIN ONLY) -->
                 <div id="content-mac-history" class="tab-content hidden space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="liquid-glass rounded-[20px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <h3 class="text-sm font-semibold text-slate-900">Riwayat Pasangan Perangkat (MAC Address)</h3>
                             <p class="text-xs text-slate-500 mt-0.5">Pemetaan alamat hardware MAC terhadap login hotspot terakhir.</p>
                         </div>
                         <div class="relative w-full sm:w-72">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                            <input type="text" id="macSearchInput" oninput="renderMacHistoryTable()" placeholder="Filter MAC, username, perangkat..." class="w-full bg-white border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-xs outline-none focus:border-blue-600">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="macSearchInput" oninput="renderMacHistoryTable()" placeholder="Filter MAC, username, perangkat..." class="liquid-input w-full rounded-xl pl-9 pr-3 py-2 text-xs outline-none">
                         </div>
                     </div>
-                    <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-                        <table class="min-w-full divide-y divide-slate-200 text-xs text-left">
+                    <div class="liquid-glass rounded-[24px] overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
                             <thead>
-                                <tr class="bg-slate-50 text-slate-600 font-semibold">
-                                    <th class="py-3 px-4">Alamat Hardware (MAC)</th>
-                                    <th class="py-3 px-4">Username</th>
-                                    <th class="py-3 px-4">Nama Perangkat</th>
-                                    <th class="py-3 px-4">Aktivitas Terakhir</th>
+                                <tr class="bg-white/40 text-slate-600 font-semibold">
+                                    <th class="py-3.5 px-4">Alamat Hardware (MAC)</th>
+                                    <th class="py-3.5 px-4">Username</th>
+                                    <th class="py-3.5 px-4">Nama Perangkat</th>
+                                    <th class="py-3.5 px-4">Aktivitas Terakhir</th>
                                 </tr>
                             </thead>
-                            <tbody id="tableMacHistoryBody" class="font-mono divide-y divide-slate-100 tabular-nums"></tbody>
+                            <tbody id="tableMacHistoryBody" class="font-mono divide-y divide-slate-900/5 tabular-nums"></tbody>
                         </table>
                     </div>
                 </div>
             </main>
         </div>
 
-        <!-- COMPACT MOBILE NAVIGATION BAR (<= 60px) -->
-        <nav id="globalTaskbar" class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-2 py-1.5 z-40 hidden justify-around items-center" aria-label="Navigasi Mobile">
+        <!-- COMPACT FLOATING GLASS MOBILE DOCK (<= 60px) -->
+        <nav id="globalTaskbar" class="lg:hidden fixed bottom-2.5 inset-x-3 liquid-glass-strong rounded-2xl px-2 py-1.5 z-40 hidden justify-around items-center" aria-label="Navigasi Mobile">
             <button type="button" onclick="switchTab('home')" id="tab-home" class="mobile-nav-item flex flex-col items-center gap-0.5 px-2 py-1 text-slate-500 whitespace-nowrap shrink-0">
                 <i class="fa-solid fa-desktop text-sm"></i>
                 <span class="text-[10px] font-semibold">Monitor</span>
@@ -732,6 +938,41 @@
             }) + ' WIB';
         }
 
+        function formatRelativeShort(dateInput) {
+            if (!dateInput) return '-';
+            const d = new Date(dateInput);
+            if (isNaN(d.getTime())) return '-';
+            return d.toLocaleString('id-ID', {
+                timeZone: 'Asia/Jakarta',
+                day: '2-digit',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function formatSessionDuration(loginStr, logoutStr) {
+            if (!loginStr) return '-';
+            const start = new Date(loginStr).getTime();
+            const end = logoutStr ? new Date(logoutStr).getTime() : Date.now();
+            if (isNaN(start) || isNaN(end) || end < start) return '-';
+            const mins = Math.floor((end - start) / 60000);
+            if (mins < 60) return `${mins}m`;
+            const hrs = Math.floor(mins / 60);
+            if (hrs < 24) return `${hrs}j ${mins % 60}m`;
+            const days = Math.floor(hrs / 24);
+            return `${days}h ${hrs % 24}j`;
+        }
+
+        function inferDeviceIcon(deviceName, identity) {
+            const text = `${deviceName || ''} ${identity || ''}`.toLowerCase();
+            if (text.includes('cctv') || text.includes('ipc') || text.includes('tuya') || text.includes('nvr')) return 'fa-video';
+            if (text.includes('printer')) return 'fa-print';
+            if (text.includes('pc') || text.includes('desktop') || text.includes('laptop')) return 'fa-computer';
+            if (text.includes('breaker') || text.includes('ir') || text.includes('wiz') || text.includes('iot')) return 'fa-microchip';
+            return 'fa-mobile-screen';
+        }
+
         function toLocalDatetimeInputValue(dateInput) {
             if (!dateInput || dateInput === 'Unlimited') return '';
             const d = new Date(dateInput);
@@ -744,10 +985,10 @@
             const container = el('toastContainer');
             if (!container) return;
             const styles = {
-                success: 'bg-white border-emerald-300 text-emerald-800',
-                error: 'bg-white border-red-300 text-red-800',
-                warning: 'bg-white border-amber-300 text-amber-800',
-                info: 'bg-white border-slate-200 text-slate-800'
+                success: 'border-emerald-400/50 text-emerald-900',
+                error: 'border-red-400/50 text-red-900',
+                warning: 'border-amber-400/50 text-amber-900',
+                info: 'border-white/90 text-slate-900'
             };
             const icons = {
                 success: 'fa-circle-check text-emerald-600',
@@ -756,7 +997,7 @@
                 info: 'fa-circle-info text-blue-600'
             };
             const toast = document.createElement('div');
-            toast.className = `pointer-events-auto border rounded-xl px-4 py-3 shadow-lg flex items-start gap-2.5 text-xs font-medium transition-all ${styles[type] || styles.info}`;
+            toast.className = `pointer-events-auto liquid-glass-strong rounded-2xl px-4 py-3 flex items-start gap-2.5 text-xs font-medium transition-all ${styles[type] || styles.info}`;
             toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
             toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} mt-0.5 shrink-0"></i><span class="flex-1 leading-relaxed">${escapeHtml(message)}</span>`;
             container.appendChild(toast);
@@ -773,11 +1014,11 @@
             const iconBox = el('confirmModalIcon');
             acceptBtn.textContent = confirmLabel;
             acceptBtn.className = danger
-                ? 'px-4 py-2 text-xs font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors whitespace-nowrap shrink-0'
-                : 'px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0';
+                ? 'px-4 py-2 text-xs font-semibold text-white bg-red-600 rounded-xl hover:bg-red-700 transition-colors whitespace-nowrap shrink-0 shadow-xs'
+                : 'px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 shadow-xs';
             iconBox.className = danger
-                ? 'w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0'
-                : 'w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0';
+                ? 'w-10 h-10 rounded-2xl bg-red-500/10 border border-red-500/25 text-red-600 flex items-center justify-center shrink-0'
+                : 'w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-700 flex items-center justify-center shrink-0';
             pendingConfirmCallback = onConfirm;
             acceptBtn.onclick = async () => {
                 const cb = pendingConfirmCallback;
@@ -905,6 +1146,7 @@
                     isUserExpiredStatus = false;
                     hideEl('expiredPopupBlocker');
                     hideEl('customerSummary');
+                    showEl('adminOverviewStrip');
                     document.querySelectorAll('.admin-only').forEach(node => node.classList.remove('hidden'));
                     showEl('wrapperTargetCustomer');
                     showEl('wrapperProfileAdmin');
@@ -915,8 +1157,10 @@
                     await cacheCustomerData();
                     loadWebUsers();
                     rebuildTargetCustomerDropdown();
+                    loadMktkUserManagerList();
                 } else {
                     document.querySelectorAll('.admin-only').forEach(node => node.classList.add('hidden'));
+                    hideEl('adminOverviewStrip');
                     showEl('customerSummary');
                     isUserExpiredStatus = auth.status === 'expired';
                     if (isUserExpiredStatus) showEl('expiredPopupBlocker');
@@ -991,6 +1235,9 @@
             const { ok, data } = await apiPost('/api/admin/get-users', { token: getAuthToken() });
             if (ok && data && !data.message) {
                 cachedWebCustomers = data;
+                if (el('admStatCustomers')) {
+                    el('admStatCustomers').textContent = `${Object.keys(cachedWebCustomers).length} Akun`;
+                }
             }
         }
 
@@ -1041,6 +1288,10 @@
                 };
                 currentTotalVouchers = cachedVouchers.permanent.length + cachedVouchers.pending.length;
 
+                if (userRole === 'admin' && el('admStatPending')) {
+                    el('admStatPending').textContent = `${cachedVouchers.pending.length} Pending`;
+                }
+
                 if (userRole !== 'admin') {
                     el('sumLimitVoucher').textContent = `${currentTotalVouchers} / ${currentCustomerMaxLimit}`;
                     if (currentTotalVouchers >= currentCustomerMaxLimit) showEl('uiVoucherLimitWarning');
@@ -1052,19 +1303,19 @@
                 cachedVouchers.pending.forEach(u => {
                     const btnAction = userRole === 'admin'
                         ? `<div class="inline-flex gap-1.5 justify-end">
-                               <button type="button" onclick="approveVoucher('${escapeHtml(u.name)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-2.5 py-1 rounded-md text-[11px]">ACC</button>
-                               <button type="button" onclick="rejectVoucher('${escapeHtml(u.name)}')" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-2.5 py-1 rounded-md text-[11px]">Tolak</button>
+                               <button type="button" onclick="approveVoucher('${escapeHtml(u.name)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-2.5 py-1 rounded-lg text-[11px]">ACC</button>
+                               <button type="button" onclick="rejectVoucher('${escapeHtml(u.name)}')" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-2.5 py-1 rounded-lg text-[11px]">Tolak</button>
                            </div>`
                         : `<span class="text-amber-700 font-medium">Menunggu ACC</span>`;
                     htmlPending += `
-                        <tr class="hover:bg-slate-50">
-                            <td class="py-2.5 px-4 font-sans font-medium text-slate-900">${escapeHtml(u.createdBy)}</td>
-                            <td class="py-2.5 px-4 font-semibold text-slate-900">${escapeHtml(u.name)}</td>
-                            <td class="py-2.5 px-4 text-slate-500">${escapeHtml(u.password || '-')}</td>
-                            <td class="py-2.5 px-4 text-blue-700 font-medium">${escapeHtml(u.profile)}</td>
-                            <td class="py-2.5 px-4 font-sans text-slate-600">${escapeHtml(u.comment || '-')}</td>
-                            <td class="py-2.5 px-4 text-amber-700 font-sans font-semibold">Pending</td>
-                            <td class="py-2.5 px-4 text-right font-sans">${btnAction}</td>
+                        <tr class="hover:bg-white/60 transition-colors">
+                            <td class="py-3 px-4 font-sans font-medium text-slate-900">${escapeHtml(u.createdBy)}</td>
+                            <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(u.name)}</td>
+                            <td class="py-3 px-4 text-slate-500">${escapeHtml(u.password || '-')}</td>
+                            <td class="py-3 px-4 text-blue-700 font-medium">${escapeHtml(u.profile)}</td>
+                            <td class="py-3 px-4 font-sans text-slate-600">${escapeHtml(u.comment || '-')}</td>
+                            <td class="py-3 px-4 text-amber-700 font-sans font-semibold">Pending</td>
+                            <td class="py-3 px-4 text-right font-sans">${btnAction}</td>
                         </tr>`;
                 });
                 el('tableMktkPendingBody').innerHTML = htmlPending || '<tr><td colspan="7" class="py-6 px-4 text-center font-sans text-slate-400">Tidak ada antrean temporary.</td></tr>';
@@ -1083,20 +1334,20 @@
                             : `<span class="text-emerald-700 font-semibold">Aktif</span>`;
                         actionButtons = `
                             <div class="inline-flex items-center gap-1.5 justify-end">
-                                <button type="button" onclick="toggleStatusMktkUser('${escapeHtml(u.name)}', '${isDisabled ? 'enable' : 'disable'}')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold border ${isDisabled ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' : 'border-amber-200 text-amber-700 hover:bg-amber-50'}">${isDisabled ? 'Aktifkan' : 'Nonaktifkan'}</button>
-                                <button type="button" onclick="editVoucherByIndex(${idx})" class="px-2.5 py-1 rounded-md text-[11px] font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50">Edit</button>
-                                <button type="button" onclick="executeDeleteMktkUser('${escapeHtml(u.name)}')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold border border-red-200 text-red-700 hover:bg-red-50">Hapus</button>
+                                <button type="button" onclick="toggleStatusMktkUser('${escapeHtml(u.name)}', '${isDisabled ? 'enable' : 'disable'}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/75 border ${isDisabled ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50' : 'border-amber-300 text-amber-700 hover:bg-amber-50'}">${isDisabled ? 'Aktifkan' : 'Nonaktifkan'}</button>
+                                <button type="button" onclick="editVoucherByIndex(${idx})" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/75 border border-slate-200 text-slate-700 hover:bg-white">Edit</button>
+                                <button type="button" onclick="executeDeleteMktkUser('${escapeHtml(u.name)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/75 border border-red-200 text-red-700 hover:bg-red-50">Hapus</button>
                             </div>`;
                     }
                     htmlPermanent += `
-                        <tr class="hover:bg-slate-50">
-                            <td class="py-2.5 px-4 font-sans font-medium text-slate-900">${escapeHtml(u.createdBy)}</td>
-                            <td class="py-2.5 px-4 font-semibold text-slate-900">${escapeHtml(u.name)}</td>
-                            <td class="py-2.5 px-4 text-slate-500">${escapeHtml(u.password || '-')}</td>
-                            <td class="py-2.5 px-4 text-blue-700 font-medium">${escapeHtml(u.profile)}</td>
-                            <td class="py-2.5 px-4 font-sans text-slate-600">${escapeHtml(u.comment || '-')}</td>
-                            <td class="py-2.5 px-4 font-sans">${statusText}</td>
-                            <td class="py-2.5 px-4 text-right font-sans">${actionButtons}</td>
+                        <tr class="hover:bg-white/60 transition-colors">
+                            <td class="py-3 px-4 font-sans font-medium text-slate-900">${escapeHtml(u.createdBy)}</td>
+                            <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(u.name)}</td>
+                            <td class="py-3 px-4 text-slate-500">${escapeHtml(u.password || '-')}</td>
+                            <td class="py-3 px-4 text-blue-700 font-medium">${escapeHtml(u.profile)}</td>
+                            <td class="py-3 px-4 font-sans text-slate-600">${escapeHtml(u.comment || '-')}</td>
+                            <td class="py-3 px-4 font-sans">${statusText}</td>
+                            <td class="py-3 px-4 text-right font-sans">${actionButtons}</td>
                         </tr>`;
                 });
                 el('tableMktkPermanentBody').innerHTML = htmlPermanent || '<tr><td colspan="7" class="py-6 px-4 text-center font-sans text-slate-400">Belum ada voucher permanen.</td></tr>';
@@ -1265,7 +1516,6 @@
             el('admPayCurrentExpLabel').textContent = cust ? formatWibDate(cust.expiredDate) : 'Akun tidak ditemukan';
             showEl('admPaySelectedSummary');
 
-            // Default saran tanggal baru = +1 bulan dari acuan aktif
             const now = new Date();
             const existingExp = (cust && cust.expiredDate && cust.expiredDate !== 'Unlimited') ? new Date(cust.expiredDate) : null;
             const base = (existingExp && !isNaN(existingExp.getTime()) && existingExp > now) ? new Date(existingExp.getTime()) : new Date(now.getTime());
@@ -1342,9 +1592,9 @@
                     let tindakanHtml = '<span class="text-slate-400">-</span>';
                     if (userRole === 'admin') {
                         const btnProses = p.status === 'pending'
-                            ? `<button type="button" onclick="selectPaymentForApproval('${escapeHtml(p.id)}')" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-md text-[11px] font-semibold">Proses</button>`
+                            ? `<button type="button" onclick="selectPaymentForApproval('${escapeHtml(p.id)}')" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">Proses</button>`
                             : '';
-                        const btnHapus = `<button type="button" onclick="hapusRiwayatPembayaran('${escapeHtml(p.id)}')" class="border border-red-200 text-red-700 hover:bg-red-50 px-2.5 py-1 rounded-md text-[11px] font-semibold" aria-label="Hapus transaksi"><i class="fa-solid fa-trash"></i></button>`;
+                        const btnHapus = `<button type="button" onclick="hapusRiwayatPembayaran('${escapeHtml(p.id)}')" class="bg-white/75 border border-red-200 text-red-700 hover:bg-red-50 px-2.5 py-1 rounded-lg text-[11px] font-semibold" aria-label="Hapus transaksi"><i class="fa-solid fa-trash"></i></button>`;
                         tindakanHtml = `<div class="inline-flex items-center justify-end gap-1.5">${btnProses}${btnHapus}</div>`;
                     }
 
@@ -1353,7 +1603,7 @@
                         : '<span class="text-slate-400">-</span>';
 
                     h += `
-                        <tr class="hover:bg-slate-50">
+                        <tr class="hover:bg-white/60 transition-colors">
                             <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(p.username)}</td>
                             <td class="py-3 px-4 font-mono text-right font-semibold text-emerald-700">Rp ${(p.nominal || 0).toLocaleString('id-ID')}</td>
                             <td class="py-3 px-4 text-slate-600 max-w-xs truncate">${escapeHtml(p.catatan || '-')}</td>
@@ -1483,11 +1733,11 @@
             let rows = '';
             list.forEach(item => {
                 rows += `
-                    <tr class="hover:bg-slate-50">
-                        <td class="py-2.5 px-4 font-semibold text-slate-900">${escapeHtml(item.mac)}</td>
-                        <td class="py-2.5 px-4 font-sans font-medium text-blue-700">${escapeHtml(item.username)}</td>
-                        <td class="py-2.5 px-4 font-sans text-slate-700">${escapeHtml(item.device_name)}</td>
-                        <td class="py-2.5 px-4 text-slate-500">${formatWibDate(item.last_login)}</td>
+                    <tr class="hover:bg-white/60 transition-colors">
+                        <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(item.mac)}</td>
+                        <td class="py-3 px-4 font-sans font-medium text-blue-700">${escapeHtml(item.username)}</td>
+                        <td class="py-3 px-4 font-sans text-slate-700">${escapeHtml(item.device_name)}</td>
+                        <td class="py-3 px-4 text-slate-500">${formatWibDate(item.last_login)}</td>
                     </tr>`;
             });
             el('tableMacHistoryBody').innerHTML = rows || '<tr><td colspan="4" class="py-6 px-4 text-center font-sans text-slate-400">Tidak ada data MAC yang cocok.</td></tr>';
@@ -1531,13 +1781,16 @@
             const { ok, data: users } = await apiPost('/api/admin/get-users', { token: getAuthToken() });
             if (!ok || !users || users.message) return;
             cachedWebCustomers = users;
+            if (el('admStatCustomers')) {
+                el('admStatCustomers').textContent = `${Object.keys(users).length} Akun`;
+            }
             let html = '';
             for (const u in users) {
                 const cust = users[u];
                 const isExp = (cust.expiredDate && cust.expiredDate !== 'Unlimited') ? (Date.now() > new Date(cust.expiredDate).getTime()) : false;
                 const expText = (cust.expiredDate && cust.expiredDate !== 'Unlimited') ? formatWibDate(cust.expiredDate) : 'Unlimited';
                 html += `
-                    <tr class="hover:bg-slate-50 ${isExp ? 'bg-red-50/50' : ''}">
+                    <tr class="hover:bg-white/60 transition-colors ${isExp ? 'bg-red-500/5' : ''}">
                         <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(u)}</td>
                         <td class="py-3 px-4 font-mono text-slate-600">${escapeHtml(cust.password)}</td>
                         <td class="py-3 px-4 text-slate-600">${escapeHtml(cust.email || '-')}</td>
@@ -1549,8 +1802,8 @@
                         <td class="py-3 px-4 font-mono ${isExp ? 'text-red-600 font-semibold' : 'text-slate-700'}">${expText}${isExp ? ' (Expired)' : ''}</td>
                         <td class="py-3 px-4 text-right">
                             <div class="inline-flex items-center gap-1.5 justify-end">
-                                <button type="button" onclick="editUserForm('${escapeHtml(u)}')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50">Edit</button>
-                                <button type="button" onclick="deleteCustomerData('${escapeHtml(u)}')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold border border-red-200 text-red-700 hover:bg-red-50">Hapus</button>
+                                <button type="button" onclick="editUserForm('${escapeHtml(u)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/75 border border-slate-200 text-slate-700 hover:bg-white">Edit</button>
+                                <button type="button" onclick="deleteCustomerData('${escapeHtml(u)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/75 border border-red-200 text-red-700 hover:bg-red-50">Hapus</button>
                             </div>
                         </td>
                     </tr>`;
@@ -1609,6 +1862,166 @@
             }
         }
 
+        let serverClockOffsetMs = 0;
+        let lastApiLatencyMs = null;
+        let deferredPwaPrompt = null;
+        let telemetryClockTimer = null;
+        const SERVER_AUG_2020_START = new Date('2020-08-01T00:00:00+07:00');
+
+        function formatBytesAll(totalBytes) {
+            const bytes = Number(totalBytes) || 0;
+            if (bytes <= 0) return '0.00 MB';
+            const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'];
+            const idx = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+            if (idx < 2) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+            return `${(bytes / Math.pow(1024, idx)).toFixed(2)} ${units[idx]}`;
+        }
+
+        function formatBytesScaleBreakdown(totalBytes) {
+            const bytes = Number(totalBytes) || 0;
+            const mb = bytes / (1024 * 1024);
+            const gb = bytes / (1024 * 1024 * 1024);
+            const tb = bytes / Math.pow(1024, 4);
+            const pb = bytes / Math.pow(1024, 5);
+            const mbStr = mb >= 1000 ? Math.round(mb).toLocaleString('id-ID') : mb.toFixed(1);
+            const gbStr = gb >= 100 ? gb.toFixed(1) : gb.toFixed(2);
+            const tbStr = tb >= 1 ? tb.toFixed(2) : tb.toFixed(4);
+            if (pb >= 0.01) {
+                return `${pb.toFixed(3)} PB · ${tbStr} TB · ${gbStr} GB`;
+            }
+            return `${mbStr} MB · ${gbStr} GB · ${tbStr} TB`;
+        }
+
+        function formatSpeedBps(bps) {
+            const val = Number(bps) || 0;
+            if (val <= 0) return '0.00 Mbps';
+            if (val >= 1e9) return `${(val / 1e9).toFixed(2)} Gbps`;
+            if (val >= 1e6) return `${(val / 1e6).toFixed(2)} Mbps`;
+            if (val >= 1e3) return `${(val / 1e3).toFixed(1)} Kbps`;
+            return `${Math.round(val)} bps`;
+        }
+
+        function updateLiveClockAndUptime() {
+            const now = new Date(Date.now() + serverClockOffsetMs);
+            if (el('liveClockTime')) {
+                el('liveClockTime').textContent = now.toLocaleTimeString('id-ID', {
+                    timeZone: 'Asia/Jakarta',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false
+                }) + ' WIB';
+            }
+            if (el('liveClockDate')) {
+                el('liveClockDate').textContent = now.toLocaleDateString('id-ID', {
+                    timeZone: 'Asia/Jakarta',
+                    weekday: 'long',
+                    day: '2-digit',
+                    month: 'long',
+                    year: 'numeric'
+                });
+            }
+
+            // Hitungan Server Menyala dari 1 Agustus 2020 (Tahun, Hari, Jam, Menit, Detik)
+            const wibParts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Jakarta',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(now);
+            const wibYear = parseInt(wibParts.find(p => p.type === 'year').value, 10);
+            const wibMonth = parseInt(wibParts.find(p => p.type === 'month').value, 10);
+
+            let years = wibYear - 2020;
+            let lastAnniversary = new Date(`${wibYear}-08-01T00:00:00+07:00`);
+            if (now.getTime() < lastAnniversary.getTime() || wibMonth < 8) {
+                years -= 1;
+                lastAnniversary = new Date(`${wibYear - 1}-08-01T00:00:00+07:00`);
+            }
+            if (years < 0) {
+                years = 0;
+                lastAnniversary = SERVER_AUG_2020_START;
+            }
+            const remMs = Math.max(0, now.getTime() - lastAnniversary.getTime());
+            const days = Math.floor(remMs / 86400000);
+            const hours = Math.floor((remMs % 86400000) / 3600000);
+            const minutes = Math.floor((remMs % 3600000) / 60000);
+            const seconds = Math.floor((remMs % 60000) / 1000);
+
+            if (el('serverUptimeDisplay')) {
+                el('serverUptimeDisplay').textContent = `${years} Tahun · ${days} Hari`;
+            }
+            if (el('serverUptimeHMS')) {
+                el('serverUptimeHMS').textContent = `${hours} Jam · ${minutes} Menit · ${seconds} Detik`;
+            }
+        }
+
+        function startLiveClockEngine() {
+            updateLiveClockAndUptime();
+            if (telemetryClockTimer) clearInterval(telemetryClockTimer);
+            telemetryClockTimer = setInterval(updateLiveClockAndUptime, 1000);
+        }
+
+        function initPWAFeatures() {
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            }
+
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            if (isStandalone) {
+                hideEl('btnInstallPwaHeader');
+                hideEl('btnInstallPwaSettings');
+            }
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPwaPrompt = e;
+                if (!isStandalone) {
+                    showEl('btnInstallPwaHeader');
+                    showEl('btnInstallPwaSettings');
+                }
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredPwaPrompt = null;
+                hideEl('btnInstallPwaHeader');
+                hideEl('btnInstallPwaSettings');
+                showToast('Aplikasi Administrator berhasil dipasang!', 'success');
+            });
+
+            const syncNetworkStatus = () => {
+                if (navigator.onLine) hideEl('offlineIndicator');
+                else showEl('offlineIndicator');
+            };
+            window.addEventListener('online', syncNetworkStatus);
+            window.addEventListener('offline', syncNetworkStatus);
+            syncNetworkStatus();
+        }
+
+        async function triggerPwaInstall() {
+            if (deferredPwaPrompt) {
+                await deferredPwaPrompt.prompt();
+                const choice = await deferredPwaPrompt.userChoice;
+                if (choice && choice.outcome === 'accepted') {
+                    deferredPwaPrompt = null;
+                    hideEl('btnInstallPwaHeader');
+                }
+                return;
+            }
+            const ua = navigator.userAgent.toLowerCase();
+            const isIOS = /iphone|ipad|ipod/.test(ua);
+            const titleEl = el('pwaGuideTitle');
+            const bodyEl = el('pwaGuideBody');
+            if (isIOS) {
+                titleEl.textContent = 'Pasang di iPhone / iPad';
+                bodyEl.innerHTML = '<p>1. Tekan tombol <strong>Share</strong> di bilah bawah Safari.</p><p>2. Pilih <strong>Add to Home Screen</strong> lalu tekan <strong>Add</strong>.</p>';
+            } else {
+                titleEl.textContent = 'Pasang sebagai Aplikasi di Chrome';
+                bodyEl.innerHTML = '<p>1. Buka halaman langsung di tab Google Chrome (bukan iframe preview).</p><p>2. Klik ikon <strong>Install App</strong> di kanan bilah alamat Chrome, atau buka menu <strong>⋮ &rarr; Simpan &amp; bagikan &rarr; Instal halaman sebagai aplikasi</strong>.</p>';
+            }
+            showEl('pwaGuideModal');
+        }
+
         function startPolling() {
             if (pollTimer) clearInterval(pollTimer);
             fetchMonitor();
@@ -1618,18 +2031,39 @@
         async function fetchMonitor() {
             if (userRole === 'guest') return;
             try {
+                const t0 = performance.now();
                 const { ok, data: d } = await apiPost('/api/data/monitor', { token: getAuthToken() });
+                lastApiLatencyMs = Math.max(1, Math.round(performance.now() - t0));
                 if (!ok || !d) return;
+
+                if (d.serverTime) {
+                    const srvMs = new Date(d.serverTime).getTime();
+                    if (!isNaN(srvMs)) serverClockOffsetMs = srvMs - Date.now();
+                }
+
                 globalData = d.devices || [];
                 el('activeCounter').textContent = d.activeCount || 0;
 
                 let tBytes = 0;
                 globalData.forEach(dev => { tBytes += parseInt(dev.used_bytes || 0, 10); });
-                el('sumTraffic').textContent = tBytes >= 1024 * 1024 * 1024
-                    ? (tBytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB'
-                    : (tBytes / (1024 * 1024)).toFixed(2) + ' MB';
+                const totalBytes = d.totalUsedBytes !== undefined ? d.totalUsedBytes : tBytes;
+                const formattedTraffic = formatBytesAll(totalBytes);
+                const totalSpeedBps = Number(d.totalSpeedBps) || 0;
 
-                if (userRole === 'customer') {
+                el('sumTraffic').textContent = formattedTraffic;
+                if (el('totalUsagePrimary')) el('totalUsagePrimary').textContent = formattedTraffic;
+                if (el('totalUsageScale')) el('totalUsageScale').textContent = formatBytesScaleBreakdown(totalBytes);
+                if (el('liveSpeedValue')) el('liveSpeedValue').textContent = formatSpeedBps(totalSpeedBps);
+                if (el('liveLatencyText')) {
+                    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                    const downlinkStr = (conn && conn.downlink) ? ` · Link: ${conn.downlink} Mbps` : '';
+                    el('liveLatencyText').textContent = `Ping Server: ${lastApiLatencyMs} ms${downlinkStr}`;
+                }
+
+                if (userRole === 'admin') {
+                    if (el('admStatDevices')) el('admStatDevices').textContent = `${d.activeCount || 0} / ${globalData.length}`;
+                    if (el('admStatTraffic')) el('admStatTraffic').textContent = formattedTraffic;
+                } else {
                     if (d.expiredDate !== undefined) el('sumExpired').textContent = formatWibDate(d.expiredDate);
                     isUserExpiredStatus = Boolean(d.isExpired);
                     if (!isUserExpiredStatus) hideEl('expiredPopupBlocker');
@@ -1643,17 +2077,18 @@
         function setMonitorFilter(filter) {
             monitorStatusFilter = filter;
             document.querySelectorAll('.monitor-filter-btn').forEach(btn => {
-                btn.className = 'monitor-filter-btn px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0';
+                btn.className = 'monitor-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0';
             });
             const activeBtn = el(`filter-${filter}`);
             if (activeBtn) {
-                activeBtn.className = 'monitor-filter-btn px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-xs transition-colors whitespace-nowrap shrink-0';
+                activeBtn.className = 'monitor-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-xs transition-colors whitespace-nowrap shrink-0';
             }
             applyMonitorFilters();
         }
 
         function applyMonitorFilters() {
             const q = (el('monitorSearchInput')?.value || '').toLowerCase().trim();
+            const sortBy = el('monitorSortSelect')?.value || 'activity';
             let list = [...globalData];
             if (monitorStatusFilter === 'online') list = list.filter(d => d.status === 'online');
             else if (monitorStatusFilter === 'offline') list = list.filter(d => d.status !== 'online');
@@ -1664,70 +2099,86 @@
                     (d.mac || '').toLowerCase().includes(q) ||
                     (d.ip || '').toLowerCase().includes(q) ||
                     (d.device_name || '').toLowerCase().includes(q) ||
-                    (d.identity || '').toLowerCase().includes(q)
+                    (d.identity || '').toLowerCase().includes(q) ||
+                    (d.createdBy || '').toLowerCase().includes(q)
                 );
             }
-            renderCards(list);
-        }
 
-        function renderCards(devices) {
-            const sorted = [...devices].sort((a, b) => {
+            list.sort((a, b) => {
                 if (a.status !== b.status) return a.status === 'online' ? -1 : 1;
+                if (sortBy === 'traffic') return (parseInt(b.used_bytes || 0, 10)) - (parseInt(a.used_bytes || 0, 10));
+                if (sortBy === 'name') return (a.username || '').localeCompare(b.username || '');
                 const timeA = a.last_activity ? new Date(a.last_activity).getTime() : 0;
                 const timeB = b.last_activity ? new Date(b.last_activity).getTime() : 0;
                 return timeB - timeA;
             });
 
+            renderCards(list);
+        }
+
+        function renderCards(devices) {
             let h = '';
-            sorted.forEach(dev => {
+            devices.forEach(dev => {
                 const isOnline = dev.status === 'online';
                 const safeKey = escapeHtml(dev.key);
+                const devIcon = inferDeviceIcon(dev.device_name, dev.identity);
+                const sessionCount = Array.isArray(dev.history) ? dev.history.length : 0;
+
                 h += `
-                    <article onclick="triggerDeviceHistoryModal('${safeKey}')" class="bg-white rounded-xl p-4 border ${isOnline ? 'border-emerald-300' : 'border-slate-200'} hover:border-slate-300 transition-colors cursor-pointer flex flex-col justify-between gap-3">
+                    <article onclick="triggerDeviceHistoryModal('${safeKey}')" class="liquid-glass-card rounded-[22px] p-4 cursor-pointer flex flex-col justify-between gap-3 ${isOnline ? 'ring-1 ring-emerald-500/35' : 'opacity-90'}">
                         <div>
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(dev.username)}</h3>
-                                    <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(dev.identity || '-')}</p>
+                            <div class="flex items-start justify-between gap-2.5">
+                                <div class="flex items-start gap-2.5 min-w-0">
+                                    <div class="w-9 h-9 rounded-xl ${isOnline ? 'bg-emerald-500/12 text-emerald-700 border border-emerald-500/20' : 'bg-slate-900/5 text-slate-500 border border-slate-900/10'} flex items-center justify-center shrink-0">
+                                        <i class="fa-solid ${devIcon} text-xs"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(dev.username)}</h3>
+                                        <p class="text-xs text-slate-600 truncate">${escapeHtml(dev.identity || '-')}</p>
+                                    </div>
                                 </div>
-                                <span class="text-xs font-semibold shrink-0 ${isOnline ? 'text-emerald-700' : 'text-slate-500'}">
+                                <span class="text-[11px] font-semibold shrink-0 ${isOnline ? 'text-emerald-700' : 'text-slate-500'}">
                                     <i class="fa-solid ${isOnline ? 'fa-wifi' : 'fa-circle-minus'} mr-1 text-[10px]"></i>${isOnline ? 'Online' : 'Offline'}
                                 </span>
                             </div>
-                            <div class="mt-2.5 text-xs font-mono text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+
+                            <div class="mt-2.5 text-[11px] font-mono text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
                                 <span>${escapeHtml(dev.mac)}</span>
                                 <span aria-hidden="true">·</span>
-                                <span>Owner: ${escapeHtml(dev.createdBy)}</span>
+                                <span class="font-sans">Owner: ${escapeHtml(dev.createdBy)}</span>
                             </div>
                         </div>
 
-                        <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-y-2 gap-x-3 text-xs tabular-nums">
+                        <div class="pt-3 border-t border-slate-900/8 grid grid-cols-2 gap-y-2.5 gap-x-3 text-xs tabular-nums">
                             <div>
-                                <span class="text-slate-400 block text-[11px]">IP Address</span>
-                                <span class="font-mono font-medium text-slate-800">${escapeHtml(dev.ip)}</span>
+                                <span class="text-slate-500 block text-[11px]">IP Address</span>
+                                <span class="font-mono font-medium text-slate-900">${escapeHtml(dev.ip)}</span>
                             </div>
                             <div>
-                                <span class="text-slate-400 block text-[11px]">Perangkat</span>
-                                <span class="font-mono font-medium text-slate-800 truncate block">${escapeHtml(dev.device_name)}</span>
+                                <span class="text-slate-500 block text-[11px]">Perangkat</span>
+                                <span class="font-mono font-medium text-slate-900 truncate block">${escapeHtml(dev.device_name)}</span>
                             </div>
                             <div>
-                                <span class="text-slate-400 block text-[11px]">Uptime</span>
-                                <span class="font-mono font-semibold text-slate-900">${escapeHtml(dev.kalkulasi_uptime)}</span>
+                                <span class="text-slate-500 block text-[11px]">Uptime · Sesi</span>
+                                <span class="font-mono font-semibold text-slate-900">${escapeHtml(dev.kalkulasi_uptime)} <span class="text-slate-400 font-normal">(${sessionCount})</span></span>
                             </div>
                             <div>
-                                <span class="text-slate-400 block text-[11px]">Kuota Pakai</span>
-                                <span class="font-mono font-semibold text-emerald-700">${escapeHtml(dev.used)}</span>
+                                <span class="text-slate-500 block text-[11px]">Kuota Pakai</span>
+                                <span class="font-mono font-semibold text-emerald-700">${escapeHtml(dev.used_bytes ? formatBytesAll(dev.used_bytes) : dev.used)}${dev.speed_bps > 0 ? ` <span class="text-blue-600 font-normal">· ${formatSpeedBps(dev.speed_bps)}</span>` : ''}</span>
                             </div>
                         </div>
 
-                        <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2" onclick="event.stopPropagation()">
-                            ${isOnline ? `<button type="button" onclick="kickDeviceAction(event, '${safeKey}')" class="px-2.5 py-1 text-[11px] font-semibold text-amber-700 border border-amber-200 rounded-md hover:bg-amber-50 transition-colors"><i class="fa-solid fa-bolt mr-1"></i>Kick</button>` : ''}
-                            <button type="button" onclick="deleteCardAction(event, '${safeKey}')" class="px-2.5 py-1 text-[11px] font-semibold text-red-700 border border-red-200 rounded-md hover:bg-red-50 transition-colors"><i class="fa-solid fa-trash-can mr-1"></i>Hapus</button>
+                        <div class="pt-2.5 border-t border-slate-900/8 flex items-center justify-between gap-2 text-[11px] text-slate-500 tabular-nums" onclick="event.stopPropagation()">
+                            <span class="truncate font-mono">${formatRelativeShort(dev.last_activity)}</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${isOnline ? `<button type="button" onclick="kickDeviceAction(event, '${safeKey}')" class="px-2.5 py-1 text-[11px] font-semibold text-amber-800 bg-white/75 border border-amber-300/70 rounded-lg hover:bg-amber-50 transition-colors"><i class="fa-solid fa-bolt mr-1"></i>Kick</button>` : ''}
+                                <button type="button" onclick="deleteCardAction(event, '${safeKey}')" class="px-2.5 py-1 text-[11px] font-semibold text-red-700 bg-white/75 border border-red-300/60 rounded-lg hover:bg-red-50 transition-colors"><i class="fa-solid fa-trash-can"></i></button>
+                            </div>
                         </div>
                     </article>`;
             });
 
-            el('cardsGrid').innerHTML = h || '<div class="col-span-full bg-white border border-slate-200 rounded-xl text-center py-12 text-slate-500 text-sm">Tidak ada perangkat yang cocok dengan filter saat ini.</div>';
+            el('cardsGrid').innerHTML = h || '<div class="col-span-full liquid-glass rounded-[22px] text-center py-12 text-slate-500 text-sm">Tidak ada perangkat yang cocok dengan filter saat ini.</div>';
         }
 
         function kickDeviceAction(e, key) {
@@ -1762,25 +2213,43 @@
         function triggerDeviceHistoryModal(key) {
             const dev = globalData.find(d => d.key === key);
             if (!dev) return;
-            el('modalDeviceTitle').textContent = `${dev.username}`;
-            el('modalDeviceMac').textContent = `MAC: ${dev.mac}`;
+            const isOnline = dev.status === 'online';
+            const devIcon = inferDeviceIcon(dev.device_name, dev.identity);
+
+            el('mdIconBox').innerHTML = `<i class="fa-solid ${devIcon} text-sm"></i>`;
+            el('mdIconBox').className = isOnline
+                ? 'w-10 h-10 rounded-2xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-700 flex items-center justify-center shrink-0'
+                : 'w-10 h-10 rounded-2xl bg-slate-900/5 border border-slate-900/10 text-slate-500 flex items-center justify-center shrink-0';
+
+            el('modalDeviceTitle').textContent = dev.username || '-';
+            el('modalDeviceSubtitle').textContent = `MAC: ${dev.mac || '--'}`;
+            el('mdStatusText').innerHTML = `<i class="fa-solid ${isOnline ? 'fa-wifi' : 'fa-circle-minus'} mr-1 text-[10px]"></i>${isOnline ? 'Online' : 'Offline'}`;
+            el('mdStatusText').className = `text-xs font-semibold ${isOnline ? 'text-emerald-700' : 'text-slate-500'}`;
+
             el('mdIP').textContent = dev.ip || '-';
             el('mdHw').textContent = dev.device_name || 'Unknown';
+            el('mdOwner').textContent = dev.createdBy || '-';
+            el('mdUptime').textContent = dev.kalkulasi_uptime || '0m';
             el('mdSisa').textContent = dev.sisa_kuota || 'Unlimited';
             el('mdUsed').textContent = dev.used || '-';
+            el('mdIdentity').textContent = dev.identity || '-';
+            el('mdLastActivity').textContent = formatWibDate(dev.last_activity);
 
             let tbodyHtml = '';
             if (dev.history && dev.history.length > 0) {
-                [...dev.history].reverse().forEach(s => {
+                [...dev.history].reverse().slice(0, 60).forEach(s => {
+                    const dur = formatSessionDuration(s.login_time, s.logout_time);
                     tbodyHtml += `
-                        <tr>
+                        <tr class="hover:bg-white/60">
                             <td class="py-2.5 px-3 text-slate-700">${formatWibDate(s.login_time)}</td>
-                            <td class="py-2.5 px-3 text-slate-700">${s.logout_time ? formatWibDate(s.logout_time) : '<span class="text-emerald-700 font-semibold">Online</span>'}</td>
+                            <td class="py-2.5 px-3 text-slate-700">${s.logout_time ? formatWibDate(s.logout_time) : '<span class="text-emerald-700 font-semibold">Sedang Online</span>'}</td>
+                            <td class="py-2.5 px-3 text-slate-500">${escapeHtml(s.ip || dev.ip || '-')}</td>
+                            <td class="py-2.5 px-3 text-right text-slate-800 font-semibold">${dur}</td>
                             <td class="py-2.5 px-3 text-right font-sans font-semibold ${s.logout_time ? 'text-slate-500' : 'text-emerald-700'}">${s.logout_time ? 'Selesai' : 'Aktif'}</td>
                         </tr>`;
                 });
             } else {
-                tbodyHtml = '<tr><td colspan="3" class="py-6 px-3 text-center font-sans text-slate-400">Belum ada riwayat sesi.</td></tr>';
+                tbodyHtml = '<tr><td colspan="5" class="py-6 px-3 text-center font-sans text-slate-400">Belum ada riwayat sesi.</td></tr>';
             }
             el('modalHistoryTableBody').innerHTML = tbodyHtml;
             showEl('deviceHistoryModal');
@@ -1791,16 +2260,16 @@
             const targetContent = el('content-' + t);
             if (targetContent) targetContent.classList.remove('hidden');
 
-            el('headerSectionTitle').textContent = SECTION_TITLES[t] || 'Hesya Center';
+            el('headerSectionTitle').textContent = SECTION_TITLES[t] || 'Administrator';
 
             document.querySelectorAll('.nav-item').forEach(btn => {
-                btn.classList.remove('bg-blue-50', 'text-blue-700', 'font-semibold');
+                btn.classList.remove('bg-white/85', 'text-blue-700', 'font-semibold', 'shadow-xs', 'border', 'border-white');
                 btn.classList.add('text-slate-600', 'font-medium');
             });
             const activeSidebar = el('nav-' + t);
             if (activeSidebar) {
                 activeSidebar.classList.remove('text-slate-600', 'font-medium');
-                activeSidebar.classList.add('bg-blue-50', 'text-blue-700', 'font-semibold');
+                activeSidebar.classList.add('bg-white/85', 'text-blue-700', 'font-semibold', 'shadow-xs', 'border', 'border-white');
             }
 
             document.querySelectorAll('.mobile-nav-item').forEach(btn => {
@@ -1820,6 +2289,8 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            initPWAFeatures();
+            startLiveClockEngine();
             verifyIP();
         });
     </script>

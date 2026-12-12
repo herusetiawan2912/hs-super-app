@@ -13,6 +13,8 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       - TZ=Asia/Jakarta
+      - PORT=3003
+      - LOG_BOT_URL=http://hesya-log-bot:3009
     restart: always
 
   # LAYANAN BOT LOG (Port Luar & Dalam Konsisten 3009)

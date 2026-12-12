@@ -19,6 +19,7 @@ app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const DATA_DIR = path.join(__dirname, 'data');
+const BACKUP_DIR = path.join(DATA_DIR, '.backups');
 const DB_FILE = path.join(DATA_DIR, 'history.json');
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const PERMISSIONS_FILE = path.join(DATA_DIR, 'permissions.json');
@@ -28,6 +29,7 @@ const MAC_HISTORY_FILE = path.join(DATA_DIR, 'mac_history.json');
 const SYSTEM_LOG_FILE = path.join(DATA_DIR, 'api_debug.log');
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
 
 let db = { devices: {} };
 let accounts = { tokens: {}, adminAuth: { username: "admin", password: "AdminRahasia123" }, customers: {} };
@@ -37,9 +39,27 @@ let payments = [];
 let macHistory = {};
 let executionQueue = []; 
 
+const writeBackupFileSync = (filePath, dataObj) => {
+    try {
+        const backupPath = path.join(BACKUP_DIR, path.basename(filePath));
+        fs.writeFileSync(backupPath, JSON.stringify(dataObj, null, 2));
+    } catch (e) {}
+};
+
 const loadJSONFileSync = (filePath, defaultStructure) => {
+    const backupPath = path.join(BACKUP_DIR, path.basename(filePath));
+    let primary = null;
+    let backup = null;
     if (fs.existsSync(filePath)) {
-        try { return JSON.parse(fs.readFileSync(filePath, 'utf8')); } catch (e) { return defaultStructure; }
+        try { primary = JSON.parse(fs.readFileSync(filePath, 'utf8')); } catch (e) { primary = null; }
+    }
+    if (fs.existsSync(backupPath)) {
+        try { backup = JSON.parse(fs.readFileSync(backupPath, 'utf8')); } catch (e) { backup = null; }
+    }
+    if (primary !== null) return primary;
+    if (backup !== null) {
+        try { fs.writeFileSync(filePath, JSON.stringify(backup, null, 2)); } catch (e) {}
+        return backup;
     }
     return defaultStructure;
 };
@@ -51,15 +71,32 @@ pendingVouchers = loadJSONFileSync(PENDING_FILE, []);
 payments = loadJSONFileSync(PAYMENTS_FILE, []);
 macHistory = loadJSONFileSync(MAC_HISTORY_FILE, {});
 
+// Auto-recover accounts from local server backup if accounts.json was reset to trial-only during git pull / LFS pointer
+try {
+    const backupAccountsPath = path.join(BACKUP_DIR, path.basename(ACCOUNTS_FILE));
+    const currentCustomerKeys = Object.keys((accounts && accounts.customers) || {});
+    const isTrialOnly = currentCustomerKeys.length === 0 || (currentCustomerKeys.length === 1 && currentCustomerKeys[0] === 'trial');
+    if (isTrialOnly && fs.existsSync(backupAccountsPath)) {
+        const backupAccounts = JSON.parse(fs.readFileSync(backupAccountsPath, 'utf8'));
+        const backupKeys = Object.keys((backupAccounts && backupAccounts.customers) || {});
+        if (backupKeys.length > 1 || (backupKeys.length === 1 && backupKeys[0] !== 'trial')) {
+            accounts = backupAccounts;
+            fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2));
+            console.log(`[BACKUP-RESTORE] Memulihkan ${backupKeys.length} akun pelanggan dari data/.backups/accounts.json`);
+        }
+    }
+} catch (e) {}
+
 if (!accounts.adminAuth) {
     accounts.adminAuth = { username: "admin", password: "AdminRahasia123" };
 }
 
-// Inisialisasi akun customer 'trial' bawaan
+// Inisialisasi akun customer 'trial' bawaan jika belum ada
+if (!accounts.customers) accounts.customers = {};
 if (!accounts.customers["trial"]) {
     accounts.customers["trial"] = {
         password: "12",
-        email: "trial@hesya.local",
+        email: "trial@admin.local",
         allowedUsers: ["TrialUser"],
         expiredDate: "Unlimited",
         allowedProfiles: ["Limited"],
@@ -71,18 +108,32 @@ if (!accounts.customers["trial"]) {
     fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2));
 }
 
-const saveAccounts = () => fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2));
-const savePermissions = () => fs.writeFileSync(PERMISSIONS_FILE, JSON.stringify(permissions, null, 2));
-const savePendingVouchers = () => fs.writeFileSync(PENDING_FILE, JSON.stringify(pendingVouchers, null, 2));
-const savePayments = () => fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(payments, null, 2));
-const saveMacHistory = () => fs.writeFileSync(MAC_HISTORY_FILE, JSON.stringify(macHistory, null, 2));
+// Refresh backups on boot if primary data is richer than empty/trial-only
+if (Object.keys(accounts.customers).length > 1 || !fs.existsSync(path.join(BACKUP_DIR, 'accounts.json'))) {
+    writeBackupFileSync(ACCOUNTS_FILE, accounts);
+}
+if (Array.isArray(permissions) && permissions.length > 0) writeBackupFileSync(PERMISSIONS_FILE, permissions);
+if (Array.isArray(payments) && payments.length > 0) writeBackupFileSync(PAYMENTS_FILE, payments);
+if (db && db.devices && Object.keys(db.devices).length > 0) writeBackupFileSync(DB_FILE, db);
+if (macHistory && Object.keys(macHistory).length > 0) writeBackupFileSync(MAC_HISTORY_FILE, macHistory);
+
+const saveAccounts = () => { fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2)); writeBackupFileSync(ACCOUNTS_FILE, accounts); };
+const savePermissions = () => { fs.writeFileSync(PERMISSIONS_FILE, JSON.stringify(permissions, null, 2)); writeBackupFileSync(PERMISSIONS_FILE, permissions); };
+const savePendingVouchers = () => { fs.writeFileSync(PENDING_FILE, JSON.stringify(pendingVouchers, null, 2)); writeBackupFileSync(PENDING_FILE, pendingVouchers); };
+const savePayments = () => { fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(payments, null, 2)); writeBackupFileSync(PAYMENTS_FILE, payments); };
+const saveMacHistory = () => { fs.writeFileSync(MAC_HISTORY_FILE, JSON.stringify(macHistory, null, 2)); writeBackupFileSync(MAC_HISTORY_FILE, macHistory); };
 
 let isWritingDb = false;
 const queueSaveDb = () => {
     if (isWritingDb) return;
     isWritingDb = true;
     setTimeout(() => {
-        fs.writeFile(DB_FILE, JSON.stringify(db, null, 2), 'utf8', () => { isWritingDb = false; });
+        const jsonPayload = JSON.stringify(db, null, 2);
+        fs.writeFile(DB_FILE, jsonPayload, 'utf8', () => {
+            fs.writeFile(path.join(BACKUP_DIR, path.basename(DB_FILE)), jsonPayload, 'utf8', () => {
+                isWritingDb = false;
+            });
+        });
     }, 100);
 };
 
@@ -123,9 +174,35 @@ function writeSystemLog(category, actionType, detailObjectOrMessage) {
 function parseTrafficStringToBytes(textVolume) {
     if (!textVolume || typeof textVolume !== 'string') return 0;
     const numVal = parseFloat(textVolume); if (isNaN(numVal)) return 0;
-    if (textVolume.toUpperCase().includes('GB')) return numVal * 1024 * 1024 * 1024;
-    if (textVolume.toUpperCase().includes('MB')) return numVal * 1024 * 1024;
+    const up = textVolume.toUpperCase();
+    if (up.includes('EB')) return numVal * Math.pow(1024, 6);
+    if (up.includes('PB')) return numVal * Math.pow(1024, 5);
+    if (up.includes('TB')) return numVal * Math.pow(1024, 4);
+    if (up.includes('GB')) return numVal * Math.pow(1024, 3);
+    if (up.includes('MB')) return numVal * Math.pow(1024, 2);
+    if (up.includes('KB')) return numVal * 1024;
     return numVal;
+}
+
+function formatTrafficBytes(totalBytes) {
+    const bytes = Number(totalBytes) || 0;
+    if (bytes <= 0) return '0 MB';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'];
+    const idx = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+    if (idx < 2) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    return (bytes / Math.pow(1024, idx)).toFixed(2) + ' ' + units[idx];
+}
+
+function parseSpeedToBps(rawSpeed) {
+    if (rawSpeed === undefined || rawSpeed === null || rawSpeed === '') return 0;
+    if (typeof rawSpeed === 'number' && !isNaN(rawSpeed)) return Math.max(0, rawSpeed);
+    const str = String(rawSpeed).trim().toUpperCase();
+    const num = parseFloat(str);
+    if (isNaN(num)) return 0;
+    if (str.includes('GBPS') || str.includes('G')) return num * 1e9;
+    if (str.includes('MBPS') || str.includes('M')) return num * 1e6;
+    if (str.includes('KBPS') || str.includes('K')) return num * 1e3;
+    return num;
 }
 
 function hitungTotalUptime(history, status) {
@@ -272,7 +349,7 @@ app.post('/api/hotspot/trial-auto', async (req, res) => {
 
     const ownerAccount = accounts.customers[trialOwner];
     if (!ownerAccount) {
-        return res.status(404).json({ success: false, message: 'Akun Hesya trial belum terkonfigurasi!' });
+        return res.status(404).json({ success: false, message: 'Akun Administrator trial belum terkonfigurasi!' });
     }
 
     // 1. Ambil jatah limit maksimal dari admin
@@ -500,11 +577,48 @@ app.post('/api/admin/approve-voucher', (req, res) => {
 
 // ================= TELEMETRY LAYER =================
 app.post('/api/mikrotik/login', (req, res) => {
-    const { username, ip, mac, device, comment, used, sisa, used_bytes } = req.body; if (!mac || !username) return res.status(400).send('Bad Request');
-    const cleanMac = mac.toUpperCase().replace(/:/g, ''); macHistory[cleanMac] = { mac, username, device_name: device || 'Unknown Device', last_login: dapatkanWaktuWIB().toISOString() }; saveMacHistory();
-    const key = `${username}_${mac.replace(/:/g, '')}`; const aerospaceIso = dapatkanWaktuWIB().toISOString(); let kalkulasiBytes = used_bytes !== undefined ? parseInt(used_bytes) : parseTrafficStringToBytes(used);
-    db.devices[key] = { key, mac, username, ip: ip || '-', device_name: device || 'Unknown', identity: comment || "Hotspot", used_bytes: kalkulasiBytes, used: used || '0 MB', sisa_kuota: sisa || 'Unlimited', status: 'online', last_activity: aerospaceIso, history: db.devices[key] ? db.devices[key].history : [] };
-    if (db.devices[key].history.length === 0 || db.devices[key].history[db.devices[key].history.length - 1].logout_time !== null) { db.devices[key].history.push({ login_time: aerospaceIso, logout_time: null, ip: ip || '-' }); } queueSaveDb(); 
+    const { username, ip, mac, device, comment, used, sisa, used_bytes, rate, rx_rate, tx_rate, speed, speed_bps } = req.body;
+    if (!mac || !username) return res.status(400).send('Bad Request');
+    const cleanMac = mac.toUpperCase().replace(/:/g, '');
+    const nowDate = dapatkanWaktuWIB();
+    const aerospaceIso = nowDate.toISOString();
+    macHistory[cleanMac] = { mac, username, device_name: device || 'Unknown Device', last_login: aerospaceIso };
+    saveMacHistory();
+
+    const key = `${username}_${mac.replace(/:/g, '')}`;
+    const prevDevice = db.devices[key];
+    const kalkulasiBytes = used_bytes !== undefined ? parseInt(used_bytes, 10) : parseTrafficStringToBytes(used);
+
+    let computedSpeedBps = 0;
+    if (speed_bps !== undefined) computedSpeedBps = parseSpeedToBps(speed_bps);
+    else if (speed !== undefined) computedSpeedBps = parseSpeedToBps(speed);
+    else if (rate !== undefined) computedSpeedBps = parseSpeedToBps(rate);
+    else if (rx_rate !== undefined || tx_rate !== undefined) {
+        computedSpeedBps = parseSpeedToBps(rx_rate) + parseSpeedToBps(tx_rate);
+    } else if (prevDevice && prevDevice.last_activity && prevDevice.used_bytes !== undefined) {
+        const dtSec = (nowDate.getTime() - new Date(prevDevice.last_activity).getTime()) / 1000;
+        const deltaBytes = kalkulasiBytes - (parseInt(prevDevice.used_bytes, 10) || 0);
+        if (dtSec > 0.5 && dtSec <= 600 && deltaBytes > 0) {
+            computedSpeedBps = Math.round((deltaBytes * 8) / dtSec);
+        }
+    }
+
+    db.devices[key] = {
+        key, mac, username, ip: ip || '-',
+        device_name: device || 'Unknown',
+        identity: comment || "Hotspot",
+        used_bytes: kalkulasiBytes,
+        used: used || formatTrafficBytes(kalkulasiBytes),
+        sisa_kuota: sisa || 'Unlimited',
+        speed_bps: computedSpeedBps,
+        status: 'online',
+        last_activity: aerospaceIso,
+        history: prevDevice ? prevDevice.history : []
+    };
+    if (db.devices[key].history.length === 0 || db.devices[key].history[db.devices[key].history.length - 1].logout_time !== null) {
+        db.devices[key].history.push({ login_time: aerospaceIso, logout_time: null, ip: ip || '-' });
+    }
+    queueSaveDb();
     
     writeSystemLog("MIKROTIK-TELEMETRY", "GAWAI-LOGIN-HOTSPOT", {
         username: username,
@@ -519,8 +633,13 @@ app.post('/api/mikrotik/login', (req, res) => {
 app.post('/api/mikrotik/logout', (req, res) => {
     const { username, mac, used_bytes } = req.body; let targetKey = mac ? `${username}_${mac.replace(/:/g, '')}` : null;
     if (targetKey && db.devices[targetKey]) { 
-        db.devices[targetKey].status = 'offline'; 
-        if (used_bytes !== undefined && used_bytes !== null) { let totalBytes = parseInt(used_bytes); db.devices[targetKey].used_bytes = totalBytes; db.devices[targetKey].used = totalBytes >= 1024*1024*1024 ? (totalBytes / (1024*1024*1024)).toFixed(2) + " GB" : (totalBytes / (1024*1024)).toFixed(2) + " MB"; } 
+        db.devices[targetKey].status = 'offline';
+        db.devices[targetKey].speed_bps = 0;
+        if (used_bytes !== undefined && used_bytes !== null) {
+            let totalBytes = parseInt(used_bytes, 10) || 0;
+            db.devices[targetKey].used_bytes = totalBytes;
+            db.devices[targetKey].used = formatTrafficBytes(totalBytes);
+        } 
         const lastIdx = db.devices[targetKey].history.length - 1; if (lastIdx >= 0 && !db.devices[targetKey].history[lastIdx].logout_time) { db.devices[targetKey].history[lastIdx].logout_time = dapatkanWaktuWIB().toISOString(); } 
         queueSaveDb(); 
         
@@ -544,7 +663,19 @@ app.post('/api/data/monitor', (req, res) => {
             isExpired = cekApakahCustomerExpired(session.username);
         }
     }
-    let devicesArr = Object.values(db.devices).map(d => { const vchLocal = [...permissions, ...pendingVouchers].find(p => p.name.toLowerCase() === d.username.toLowerCase()); return { ...d, createdBy: vchLocal ? vchLocal.createdBy : 'admin', kalkulasi_uptime: hitungTotalUptime(d.history, d.status) }; });
+    const nowMs = Date.now();
+    let devicesArr = Object.values(db.devices).map(d => {
+        const vchLocal = [...permissions, ...pendingVouchers].find(p => p.name.toLowerCase() === d.username.toLowerCase());
+        const lastActMs = d.last_activity ? new Date(d.last_activity).getTime() : 0;
+        const liveSpeedBps = (d.status === 'online' && lastActMs && (nowMs - lastActMs) <= 120000) ? (Number(d.speed_bps) || 0) : 0;
+        return {
+            ...d,
+            used: d.used_bytes !== undefined ? formatTrafficBytes(d.used_bytes) : (d.used || '0 MB'),
+            speed_bps: liveSpeedBps,
+            createdBy: vchLocal ? vchLocal.createdBy : 'admin',
+            kalkulasi_uptime: hitungTotalUptime(d.history, d.status)
+        };
+    });
     if (session.role === 'customer' && rules) { 
         devicesArr = devicesArr.filter(d => {
             if (d.createdBy === session.username) return true;
@@ -557,7 +688,18 @@ app.post('/api/data/monitor', (req, res) => {
             });
         }); 
     }
-    res.json({ activeCount: devicesArr.filter(d => d.status === 'online').length, devices: devicesArr, expiredDate, isExpired });
+    const totalUsedBytes = devicesArr.reduce((acc, d) => acc + (parseInt(d.used_bytes || 0, 10) || 0), 0);
+    const totalSpeedBps = devicesArr.reduce((acc, d) => acc + (Number(d.speed_bps) || 0), 0);
+    res.json({
+        activeCount: devicesArr.filter(d => d.status === 'online').length,
+        devices: devicesArr,
+        expiredDate,
+        isExpired,
+        totalUsedBytes,
+        totalSpeedBps,
+        serverTime: new Date().toISOString(),
+        serverStartAnchor: '2020-08-01T00:00:00+07:00'
+    });
 });
 
 // ================= FINANCE PORTAL =================
@@ -849,4 +991,4 @@ app.post('/api/log/read-stream', (req, res) => {
     } catch (e) { res.json({ success: false, message: e.message }); }
 });
 
-app.listen(PORT, '0.0.0.0', () => console.log(`Hesya Secure Engine running on port ${PORT}`));
+app.listen(PORT, '0.0.0.0', () => console.log(`Administrator HS Engine running on port ${PORT}`));

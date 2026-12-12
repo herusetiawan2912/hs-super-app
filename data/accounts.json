@@ -1,12 +1,8 @@
 {
   "tokens": {
-    "698357941f805b8684563fdffb13e5aa69df07dcd1f1d91758127b0df8786628": {
+    "6d8c454989e78f887fe3cbf4d314ae91d7947b774be5a2eaaed6c1a463414643": {
       "role": "admin",
       "username": "admin"
-    },
-    "2602b7f9078b100c7ed6f40f8596e9e9e18371ef0f9acc6d5ba17415e178294d": {
-      "role": "customer",
-      "username": "__testcust"
     }
   },
   "adminAuth": {
