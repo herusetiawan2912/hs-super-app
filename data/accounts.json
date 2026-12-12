@@ -3,6 +3,14 @@
     "6d8c454989e78f887fe3cbf4d314ae91d7947b774be5a2eaaed6c1a463414643": {
       "role": "admin",
       "username": "admin"
+    },
+    "06591e4e051dcc9fb26ec8d2594bce45c7eb1f3dd3c0971156ed2f57cb111cac": {
+      "role": "admin",
+      "username": "admin"
+    },
+    "019eb21fb7df4b0de56f3bbd2e0eb1a793a883d97ba1633f2b8404cc74b99fae": {
+      "role": "customer",
+      "username": "trial"
     }
   },
   "adminAuth": {

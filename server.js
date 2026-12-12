@@ -850,18 +850,23 @@ function getHostDiskStats() {
     });
 }
 
-function dockerSocketRequest(apiPath, timeoutMs = 1500) {
+function dockerSocketRequest(apiPath, timeoutMs = 2000, method = 'GET') {
     return new Promise((resolve, reject) => {
         if (!fs.existsSync('/var/run/docker.sock')) {
             return reject(new Error('NO_DOCKER_SOCKET'));
         }
-        const req = http.request({ socketPath: '/var/run/docker.sock', path: apiPath, method: 'GET', timeout: timeoutMs }, (res) => {
+        const req = http.request({ socketPath: '/var/run/docker.sock', path: apiPath, method, timeout: timeoutMs }, (res) => {
             const chunks = [];
             res.on('data', c => chunks.push(c));
             res.on('end', () => {
-                const raw = Buffer.concat(chunks).toString('utf8');
-                if (res.statusCode >= 400) return reject(new Error(`Docker API ${res.statusCode}`));
-                try { resolve(JSON.parse(raw)); } catch (e) { reject(e); }
+                const raw = Buffer.concat(chunks).toString('utf8').trim();
+                if (res.statusCode >= 400) {
+                    let msg = `Docker API ${res.statusCode}`;
+                    try { const j = JSON.parse(raw); if (j && j.message) msg = j.message; } catch (e) {}
+                    return reject(new Error(msg));
+                }
+                if (!raw) return resolve({ ok: true, statusCode: res.statusCode });
+                try { resolve(JSON.parse(raw)); } catch (e) { resolve({ ok: true, raw }); }
             });
         });
         req.on('timeout', () => { req.destroy(); reject(new Error('DOCKER_TIMEOUT')); });
@@ -962,6 +967,351 @@ async function getDockerTelemetry() {
     }
 }
 
+function describeCronSchedule(expr) {
+    const clean = String(expr || '').trim();
+    const map = {
+        '@reboot': 'Saat komputer menyala',
+        '@yearly': 'Sekali setahun (1 Jan)',
+        '@annually': 'Sekali setahun (1 Jan)',
+        '@monthly': 'Sekali sebulan (Tgl 1)',
+        '@weekly': 'Sekali seminggu (Minggu)',
+        '@daily': 'Setiap hari (00:00)',
+        '@midnight': 'Setiap tengah malam',
+        '@hourly': 'Setiap jam (menit 0)'
+    };
+    if (map[clean]) return map[clean];
+    const parts = clean.split(/\s+/);
+    if (parts.length !== 5) return clean;
+    const [m, h, dom, mon, dow] = parts;
+    if (m.startsWith('*/') && h === '*' && dom === '*' && mon === '*' && dow === '*') {
+        return `Setiap ${m.slice(2)} menit`;
+    }
+    if (m === '0' && h.startsWith('*/') && dom === '*' && mon === '*' && dow === '*') {
+        return `Setiap ${h.slice(2)} jam`;
+    }
+    if (/^\d+$/.test(m) && /^\d+$/.test(h) && dom === '*' && mon === '*' && dow === '*') {
+        return `Harian pukul ${h.padStart(2, '0')}:${m.padStart(2, '0')}`;
+    }
+    if (m === '*' && h === '*' && dom === '*' && mon === '*' && dow === '*') {
+        return 'Setiap menit';
+    }
+    return `Jadwal kustom (${clean})`;
+}
+
+function parseCrontabContent(rawText, sourceLabel, hasUserColumn, defaultUser = 'root') {
+    const jobs = [];
+    if (!rawText) return jobs;
+    const lines = String(rawText).split(/\r?\n/);
+    for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        if (/^[A-Za-z_][A-Za-z0-9_]*\s*=/.test(trimmed)) continue;
+
+        if (trimmed.startsWith('@')) {
+            const tokens = trimmed.split(/\s+/);
+            const schedule = tokens[0];
+            if (hasUserColumn && tokens.length >= 3) {
+                jobs.push({
+                    source: sourceLabel,
+                    schedule,
+                    scheduleHuman: describeCronSchedule(schedule),
+                    user: tokens[1],
+                    command: tokens.slice(2).join(' ')
+                });
+            } else if (tokens.length >= 2) {
+                jobs.push({
+                    source: sourceLabel,
+                    schedule,
+                    scheduleHuman: describeCronSchedule(schedule),
+                    user: defaultUser,
+                    command: tokens.slice(1).join(' ')
+                });
+            }
+            continue;
+        }
+
+        const tokens = trimmed.split(/\s+/);
+        if (hasUserColumn && tokens.length >= 7) {
+            const schedule = tokens.slice(0, 5).join(' ');
+            jobs.push({
+                source: sourceLabel,
+                schedule,
+                scheduleHuman: describeCronSchedule(schedule),
+                user: tokens[5],
+                command: tokens.slice(6).join(' ')
+            });
+        } else if (!hasUserColumn && tokens.length >= 6) {
+            const schedule = tokens.slice(0, 5).join(' ');
+            jobs.push({
+                source: sourceLabel,
+                schedule,
+                scheduleHuman: describeCronSchedule(schedule),
+                user: defaultUser,
+                command: tokens.slice(5).join(' ')
+            });
+        }
+    }
+    return jobs;
+}
+
+function getHostCronJobs() {
+    const jobs = [];
+    const scannedSources = [];
+    const baseRoot = fs.existsSync('/host/fs/etc') ? '/host/fs' : '';
+
+    const systemCrontabPath = path.join(baseRoot || '/', 'etc/crontab');
+    if (fs.existsSync(systemCrontabPath)) {
+        try {
+            const content = fs.readFileSync(systemCrontabPath, 'utf8');
+            scannedSources.push('/etc/crontab');
+            jobs.push(...parseCrontabContent(content, '/etc/crontab', true));
+        } catch (e) {}
+    }
+
+    const cronDPath = path.join(baseRoot || '/', 'etc/cron.d');
+    if (fs.existsSync(cronDPath)) {
+        try {
+            const files = fs.readdirSync(cronDPath).filter(f => !f.startsWith('.') && f !== 'README');
+            files.forEach(file => {
+                const full = path.join(cronDPath, file);
+                try {
+                    if (fs.statSync(full).isFile()) {
+                        scannedSources.push(`/etc/cron.d/${file}`);
+                        jobs.push(...parseCrontabContent(fs.readFileSync(full, 'utf8'), `/etc/cron.d/${file}`, true));
+                    }
+                } catch (e) {}
+            });
+        } catch (e) {}
+    }
+
+    const spoolDir = path.join(baseRoot || '/', 'var/spool/cron/crontabs');
+    let spoolReadSuccess = false;
+    if (fs.existsSync(spoolDir)) {
+        try {
+            const users = fs.readdirSync(spoolDir).filter(f => !f.startsWith('.'));
+            users.forEach(user => {
+                const full = path.join(spoolDir, user);
+                try {
+                    if (fs.statSync(full).isFile()) {
+                        spoolReadSuccess = true;
+                        scannedSources.push(`crontab (${user})`);
+                        jobs.push(...parseCrontabContent(fs.readFileSync(full, 'utf8'), `crontab (${user})`, false, user));
+                    }
+                } catch (e) {}
+            });
+        } catch (e) {}
+    }
+
+    const periodicMap = [
+        { dir: 'etc/cron.hourly', label: 'cron.hourly', schedule: '@hourly' },
+        { dir: 'etc/cron.daily', label: 'cron.daily', schedule: '@daily' },
+        { dir: 'etc/cron.weekly', label: 'cron.weekly', schedule: '@weekly' },
+        { dir: 'etc/cron.monthly', label: 'cron.monthly', schedule: '@monthly' }
+    ];
+    periodicMap.forEach(item => {
+        const dirPath = path.join(baseRoot || '/', item.dir);
+        if (fs.existsSync(dirPath)) {
+            try {
+                const scripts = fs.readdirSync(dirPath).filter(f => !f.startsWith('.') && f !== '0anacron');
+                if (scripts.length > 0) scannedSources.push(`/${item.dir}`);
+                scripts.forEach(sc => {
+                    jobs.push({
+                        source: `/${item.dir}`,
+                        schedule: item.schedule,
+                        scheduleHuman: describeCronSchedule(item.schedule),
+                        user: 'root',
+                        command: `/${item.dir}/${sc}`
+                    });
+                });
+            } catch (e) {}
+        }
+    });
+
+    if (!spoolReadSuccess && !baseRoot) {
+        return new Promise((resolve) => {
+            execFile('crontab', ['-l'], { timeout: 1500 }, (err, stdout) => {
+                if (!err && stdout) {
+                    scannedSources.push('crontab (current user)');
+                    jobs.push(...parseCrontabContent(stdout, 'crontab (user)', false, os.userInfo().username || 'user'));
+                }
+                resolve({ jobs, sourcesScanned: scannedSources, totalCount: jobs.length });
+            });
+        });
+    }
+
+    return Promise.resolve({ jobs, sourcesScanned: scannedSources, totalCount: jobs.length });
+}
+
+function getCpuSysBaseDir() {
+    if (fs.existsSync('/host/sys/cpu/cpu0')) return '/host/sys/cpu';
+    if (fs.existsSync('/sys/devices/system/cpu/cpu0')) return '/sys/devices/system/cpu';
+    return null;
+}
+
+function readTrimmedSysFile(filePath) {
+    try {
+        if (!fs.existsSync(filePath)) return null;
+        return fs.readFileSync(filePath, 'utf8').trim();
+    } catch (e) {
+        return null;
+    }
+}
+
+function isHostPid1Accessible() {
+    if (!fs.existsSync('/proc/1/cmdline')) return false;
+    try {
+        const pid1Cmd = fs.readFileSync('/proc/1/cmdline', 'utf8');
+        return pid1Cmd.includes('systemd') || pid1Cmd.includes('/sbin/init');
+    } catch (e) {
+        return false;
+    }
+}
+
+function execFilePromise(cmd, args, timeoutMs = 4000, stdinText = null) {
+    return new Promise((resolve) => {
+        const child = execFile(cmd, args, { timeout: timeoutMs }, (err, stdout, stderr) => {
+            resolve({
+                ok: !err,
+                code: err && typeof err.code === 'string' ? err.code : (err ? 1 : 0),
+                stdout: (stdout || '').trim(),
+                stderr: (stderr || '').trim(),
+                error: err ? err.message : null
+            });
+        });
+        if (stdinText !== null && child && child.stdin) {
+            try {
+                child.stdin.write(stdinText);
+                child.stdin.end();
+            } catch (e) {}
+        }
+    });
+}
+
+function getHostCpuPowerInfo() {
+    const baseDir = getCpuSysBaseDir();
+    const cpusOs = os.cpus() || [];
+    const cpupowerPaths = [
+        '/host/fs/usr/bin/cpupower',
+        '/host/fs/usr/sbin/cpupower',
+        '/host/fs/bin/cpupower',
+        '/usr/bin/cpupower',
+        '/usr/sbin/cpupower',
+        '/bin/cpupower'
+    ];
+    const cpupowerInstalled = cpupowerPaths.some(p => {
+        try { return fs.existsSync(p); } catch (e) { return false; }
+    });
+
+    const coreDetails = [];
+    let driver = null;
+    let activeGovernor = null;
+    let availableGovernors = [];
+    let hwMinMhz = null;
+    let hwMaxMhz = null;
+    let scalingMinMhz = null;
+    let scalingMaxMhz = null;
+    let activeEpp = null;
+    let availableEpp = [];
+    let cpufreqSupported = false;
+
+    if (baseDir) {
+        let entries = [];
+        try {
+            entries = fs.readdirSync(baseDir)
+                .filter(name => /^cpu\d+$/.test(name))
+                .sort((a, b) => parseInt(a.slice(3), 10) - parseInt(b.slice(3), 10));
+        } catch (e) {
+            entries = [];
+        }
+
+        for (const coreName of entries) {
+            const cpufreqDir = path.join(baseDir, coreName, 'cpufreq');
+            if (!fs.existsSync(cpufreqDir)) continue;
+            cpufreqSupported = true;
+
+            if (!driver) driver = readTrimmedSysFile(path.join(cpufreqDir, 'scaling_driver'));
+            const coreGov = readTrimmedSysFile(path.join(cpufreqDir, 'scaling_governor'));
+            if (!activeGovernor && coreGov) activeGovernor = coreGov;
+
+            if (availableGovernors.length === 0) {
+                const availRaw = readTrimmedSysFile(path.join(cpufreqDir, 'scaling_available_governors'));
+                if (availRaw) {
+                    availableGovernors = availRaw.split(/\s+/).map(g => g.trim()).filter(g => /^[a-z0-9_-]{2,24}$/.test(g));
+                }
+            }
+
+            const curKhzRaw = readTrimmedSysFile(path.join(cpufreqDir, 'scaling_cur_freq')) || readTrimmedSysFile(path.join(cpufreqDir, 'cpuinfo_cur_freq'));
+            const curMhz = curKhzRaw && /^\d+$/.test(curKhzRaw) ? Math.round(parseInt(curKhzRaw, 10) / 1000) : null;
+
+            const minHwKhz = readTrimmedSysFile(path.join(cpufreqDir, 'cpuinfo_min_freq'));
+            const maxHwKhz = readTrimmedSysFile(path.join(cpufreqDir, 'cpuinfo_max_freq'));
+            const minScKhz = readTrimmedSysFile(path.join(cpufreqDir, 'scaling_min_freq'));
+            const maxScKhz = readTrimmedSysFile(path.join(cpufreqDir, 'scaling_max_freq'));
+
+            const cHwMin = minHwKhz && /^\d+$/.test(minHwKhz) ? Math.round(parseInt(minHwKhz, 10) / 1000) : null;
+            const cHwMax = maxHwKhz && /^\d+$/.test(maxHwKhz) ? Math.round(parseInt(maxHwKhz, 10) / 1000) : null;
+            const cScMin = minScKhz && /^\d+$/.test(minScKhz) ? Math.round(parseInt(minScKhz, 10) / 1000) : null;
+            const cScMax = maxScKhz && /^\d+$/.test(maxScKhz) ? Math.round(parseInt(maxScKhz, 10) / 1000) : null;
+
+            if (hwMinMhz === null && cHwMin !== null) hwMinMhz = cHwMin;
+            if (hwMaxMhz === null && cHwMax !== null) hwMaxMhz = cHwMax;
+            if (scalingMinMhz === null && cScMin !== null) scalingMinMhz = cScMin;
+            if (scalingMaxMhz === null && cScMax !== null) scalingMaxMhz = cScMax;
+
+            if (!activeEpp) activeEpp = readTrimmedSysFile(path.join(cpufreqDir, 'energy_performance_preference'));
+            if (availableEpp.length === 0) {
+                const eppRaw = readTrimmedSysFile(path.join(cpufreqDir, 'energy_performance_available_preferences'));
+                if (eppRaw) {
+                    availableEpp = eppRaw.split(/\s+/).map(v => v.trim()).filter(v => /^[a-z0-9_-]{2,32}$/.test(v));
+                }
+            }
+
+            if (coreDetails.length < 32) {
+                coreDetails.push({
+                    core: coreName,
+                    curMhz,
+                    governor: coreGov || null,
+                    minMhz: cScMin,
+                    maxMhz: cScMax
+                });
+            }
+        }
+    }
+
+    const coreFreqs = coreDetails.map(c => c.curMhz).filter(v => typeof v === 'number' && v > 0);
+    const osFreqs = cpusOs.map(c => Number(c.speed) || 0).filter(v => v > 0);
+    const freqSource = coreFreqs.length > 0 ? coreFreqs : osFreqs;
+
+    const currentFreqMhzAvg = freqSource.length > 0
+        ? Math.round(freqSource.reduce((a, b) => a + b, 0) / freqSource.length)
+        : null;
+    const currentFreqMhzMin = freqSource.length > 0 ? Math.min(...freqSource) : null;
+    const currentFreqMhzMax = freqSource.length > 0 ? Math.max(...freqSource) : null;
+
+    return {
+        available: cpufreqSupported,
+        cpufreqSupported,
+        cpupowerInstalled,
+        driver: driver || (cpufreqSupported ? 'cpufreq' : null),
+        activeGovernor,
+        availableGovernors,
+        currentFreqMhzAvg,
+        currentFreqMhzMin,
+        currentFreqMhzMax,
+        hwMinMhz,
+        hwMaxMhz,
+        scalingMinMhz,
+        scalingMaxMhz,
+        activeEpp,
+        availableEpp,
+        coreCount: coreDetails.length || cpusOs.length || 1,
+        cores: coreDetails,
+        reason: cpufreqSupported
+            ? null
+            : 'Driver cpufreq kernel tidak terdeteksi di lingkungan VM/sandbox ini (fitur linux-cpupower aktif otomatis di server fisik Debian 13).'
+    };
+}
+
 app.post('/api/system/host', async (req, res) => {
     const { token } = req.body;
     const session = accounts.tokens[token];
@@ -973,6 +1323,7 @@ app.post('/api/system/host', async (req, res) => {
         const osInfo = getHostOsRelease();
         const memory = getHostMemoryStats();
         const [disk, docker] = await Promise.all([getHostDiskStats(), getDockerTelemetry()]);
+        const cpupower = getHostCpuPowerInfo();
         const cpus = os.cpus() || [];
 
         if (docker.available && docker.hostOsFromDocker && !fs.existsSync('/host/etc/os-release') && !fs.existsSync('/host/fs/etc/os-release')) {
@@ -997,8 +1348,331 @@ app.post('/api/system/host', async (req, res) => {
             },
             memory,
             disk,
-            docker
+            docker,
+            cpupower
         });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+app.post('/api/system/cpupower', async (req, res) => {
+    const { token, governor, minFreqMhz, maxFreqMhz, epp } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+
+    const info = getHostCpuPowerInfo();
+    if (!info.cpufreqSupported) {
+        return res.status(400).json({
+            success: false,
+            message: info.reason || 'Pengaturan CPU power (linux-cpupower / cpufreq) tidak tersedia pada environment ini.'
+        });
+    }
+
+    const hasGov = governor !== undefined && governor !== null && String(governor).trim() !== '';
+    const hasMin = minFreqMhz !== undefined && minFreqMhz !== null && String(minFreqMhz).trim() !== '';
+    const hasMax = maxFreqMhz !== undefined && maxFreqMhz !== null && String(maxFreqMhz).trim() !== '';
+    const hasEpp = epp !== undefined && epp !== null && String(epp).trim() !== '';
+
+    if (!hasGov && !hasMin && !hasMax && !hasEpp) {
+        return res.status(400).json({ success: false, message: 'Pilih minimal satu pengaturan CPU power untuk diterapkan.' });
+    }
+
+    let cleanGov = null;
+    if (hasGov) {
+        cleanGov = String(governor).trim().toLowerCase();
+        if (!/^[a-z0-9_-]{2,24}$/.test(cleanGov) || !info.availableGovernors.includes(cleanGov)) {
+            return res.status(400).json({
+                success: false,
+                message: `Governor "${cleanGov}" tidak didukung oleh CPU host ini.`
+            });
+        }
+    }
+
+    let cleanMinMhz = null;
+    let cleanMaxMhz = null;
+    if (hasMin) {
+        const n = Number(minFreqMhz);
+        if (!Number.isFinite(n) || n <= 0) {
+            return res.status(400).json({ success: false, message: 'Frekuensi minimum (MHz) tidak valid.' });
+        }
+        cleanMinMhz = Math.round(n);
+        if (info.hwMinMhz !== null && cleanMinMhz < info.hwMinMhz) {
+            return res.status(400).json({ success: false, message: `Frekuensi minimum tidak boleh di bawah batas hardware (${info.hwMinMhz} MHz).` });
+        }
+        if (info.hwMaxMhz !== null && cleanMinMhz > info.hwMaxMhz) {
+            return res.status(400).json({ success: false, message: `Frekuensi minimum tidak boleh melebihi batas maksimum hardware (${info.hwMaxMhz} MHz).` });
+        }
+    }
+    if (hasMax) {
+        const n = Number(maxFreqMhz);
+        if (!Number.isFinite(n) || n <= 0) {
+            return res.status(400).json({ success: false, message: 'Frekuensi maksimum (MHz) tidak valid.' });
+        }
+        cleanMaxMhz = Math.round(n);
+        if (info.hwMinMhz !== null && cleanMaxMhz < info.hwMinMhz) {
+            return res.status(400).json({ success: false, message: `Frekuensi maksimum tidak boleh di bawah batas minimum hardware (${info.hwMinMhz} MHz).` });
+        }
+        if (info.hwMaxMhz !== null && cleanMaxMhz > info.hwMaxMhz) {
+            return res.status(400).json({ success: false, message: `Frekuensi maksimum tidak boleh melebihi batas hardware (${info.hwMaxMhz} MHz).` });
+        }
+    }
+
+    const effectiveMin = cleanMinMhz !== null ? cleanMinMhz : info.scalingMinMhz;
+    const effectiveMax = cleanMaxMhz !== null ? cleanMaxMhz : info.scalingMaxMhz;
+    if (effectiveMin !== null && effectiveMax !== null && effectiveMin > effectiveMax) {
+        return res.status(400).json({ success: false, message: `Frekuensi minimum (${effectiveMin} MHz) tidak boleh melebihi frekuensi maksimum (${effectiveMax} MHz).` });
+    }
+
+    let cleanEpp = null;
+    if (hasEpp) {
+        cleanEpp = String(epp).trim().toLowerCase();
+        if (info.availableEpp.length === 0) {
+            return res.status(400).json({ success: false, message: 'CPU/driver ini tidak mendukung pengaturan Energy Performance Preference (EPP).' });
+        }
+        if (!/^[a-z0-9_-]{2,32}$/.test(cleanEpp) || !info.availableEpp.includes(cleanEpp)) {
+            return res.status(400).json({ success: false, message: `Nilai EPP "${cleanEpp}" tidak didukung oleh driver CPU.` });
+        }
+    }
+
+    const inContainer = fs.existsSync('/.dockerenv');
+    const isRoot = typeof process.getuid === 'function' ? process.getuid() === 0 : false;
+    const pid1Ok = isHostPid1Accessible();
+
+    if (inContainer && (!isRoot || !pid1Ok)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Kontainer tidak memiliki akses PID host untuk mengubah cpupower (pastikan pid: "host" & privileged: true pada docker-compose.yml).'
+        });
+    }
+    if (!inContainer && !isRoot) {
+        return res.status(400).json({
+            success: false,
+            message: 'Perubahan linux-cpupower membutuhkan hak akses root pada server Debian 13.'
+        });
+    }
+
+    let methodUsed = 'linux-cpupower';
+    const errors = [];
+
+    if (cleanGov || cleanMinMhz !== null || cleanMaxMhz !== null) {
+        const cpupowerArgs = ['frequency-set'];
+        if (cleanGov) cpupowerArgs.push('-g', cleanGov);
+        if (cleanMaxMhz !== null) cpupowerArgs.push('-u', `${cleanMaxMhz}MHz`);
+        if (cleanMinMhz !== null) cpupowerArgs.push('-d', `${cleanMinMhz}MHz`);
+
+        let cmdResult = null;
+        if (inContainer) {
+            cmdResult = await execFilePromise('nsenter', ['-t', '1', '-m', '-u', '-n', '-i', 'cpupower', ...cpupowerArgs], 6000);
+        } else {
+            cmdResult = await execFilePromise('cpupower', cpupowerArgs, 6000);
+        }
+
+        if (!cmdResult.ok) {
+            // Fallback to sysfs writes if cpupower binary is unavailable or failed
+            const baseDir = getCpuSysBaseDir();
+            let sysfsApplied = false;
+            if (baseDir) {
+                try {
+                    const cpuDirs = fs.readdirSync(baseDir).filter(n => /^cpu\d+$/.test(n));
+                    for (const coreName of cpuDirs) {
+                        const cpufreqDir = path.join(baseDir, coreName, 'cpufreq');
+                        if (!fs.existsSync(cpufreqDir)) continue;
+                        if (cleanGov) fs.writeFileSync(path.join(cpufreqDir, 'scaling_governor'), cleanGov);
+                        if (cleanMaxMhz !== null) fs.writeFileSync(path.join(cpufreqDir, 'scaling_max_freq'), String(cleanMaxMhz * 1000));
+                        if (cleanMinMhz !== null) fs.writeFileSync(path.join(cpufreqDir, 'scaling_min_freq'), String(cleanMinMhz * 1000));
+                        sysfsApplied = true;
+                    }
+                    methodUsed = 'sysfs-cpufreq';
+                } catch (e) {
+                    errors.push(e.message);
+                }
+            }
+            if (!sysfsApplied) {
+                errors.push(cmdResult.stderr || cmdResult.error || 'Gagal menjalankan cpupower frequency-set.');
+            }
+        }
+    }
+
+    if (cleanEpp && errors.length === 0) {
+        const baseDir = getCpuSysBaseDir();
+        let eppApplied = false;
+        if (baseDir) {
+            try {
+                const cpuDirs = fs.readdirSync(baseDir).filter(n => /^cpu\d+$/.test(n));
+                for (const coreName of cpuDirs) {
+                    const eppPath = path.join(baseDir, coreName, 'cpufreq', 'energy_performance_preference');
+                    if (fs.existsSync(eppPath)) {
+                        fs.writeFileSync(eppPath, cleanEpp);
+                        eppApplied = true;
+                    }
+                }
+            } catch (e) {
+                eppApplied = false;
+            }
+        }
+        if (!eppApplied && inContainer) {
+            // Apply via nsenter /bin/sh-free tee per core on host sysfs
+            const hostCpuBase = '/sys/devices/system/cpu';
+            const coreCount = Math.min(info.coreCount || 1, 64);
+            for (let idx = 0; idx < coreCount; idx++) {
+                const resTee = await execFilePromise(
+                    'nsenter',
+                    ['-t', '1', '-m', '-u', '-n', '-i', 'tee', `${hostCpuBase}/cpu${idx}/cpufreq/energy_performance_preference`],
+                    2000,
+                    cleanEpp
+                );
+                if (resTee.ok) eppApplied = true;
+            }
+        }
+        if (!eppApplied) {
+            errors.push('Gagal menerapkan Energy Performance Preference (EPP).');
+        }
+    }
+
+    if (errors.length > 0) {
+        return res.status(500).json({ success: false, message: errors.join(' ') });
+    }
+
+    const updatedInfo = getHostCpuPowerInfo();
+    writeSystemLog('SYSTEM-CPUPOWER', 'SET-CPUPOWER', {
+        operator: session.username,
+        method: methodUsed,
+        governor: cleanGov,
+        minFreqMhz: cleanMinMhz,
+        maxFreqMhz: cleanMaxMhz,
+        epp: cleanEpp
+    });
+
+    const summaryParts = [];
+    if (cleanGov) summaryParts.push(`Governor: ${cleanGov}`);
+    if (cleanMinMhz !== null || cleanMaxMhz !== null) {
+        summaryParts.push(`Frekuensi: ${updatedInfo.scalingMinMhz || cleanMinMhz || '-'}–${updatedInfo.scalingMaxMhz || cleanMaxMhz || '-'} MHz`);
+    }
+    if (cleanEpp) summaryParts.push(`EPP: ${cleanEpp}`);
+
+    res.json({
+        success: true,
+        message: `Pengaturan CPU power berhasil diterapkan (${summaryParts.join(', ')}).`,
+        cpupower: updatedInfo
+    });
+});
+
+app.post('/api/system/docker/action', async (req, res) => {
+    const { token, containerId, action } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+    const allowedActions = ['stop', 'start', 'restart'];
+    if (!allowedActions.includes(action)) {
+        return res.status(400).json({ success: false, message: 'Aksi Docker tidak valid.' });
+    }
+    const cleanId = String(containerId || '').trim();
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(cleanId)) {
+        return res.status(400).json({ success: false, message: 'ID atau nama container tidak valid.' });
+    }
+
+    try {
+        if (fs.existsSync('/var/run/docker.sock')) {
+            const list = await dockerSocketRequest('/containers/json?all=1');
+            const found = Array.isArray(list) && list.find(c =>
+                (c.Id && c.Id.startsWith(cleanId)) ||
+                (Array.isArray(c.Names) && c.Names.some(n => n.replace(/^\//, '') === cleanId))
+            );
+            if (!found) {
+                return res.status(404).json({ success: false, message: `Container "${cleanId}" tidak ditemukan.` });
+            }
+            const query = action === 'stop' || action === 'restart' ? '?t=5' : '';
+            await dockerSocketRequest(`/containers/${encodeURIComponent(found.Id)}/${action}${query}`, 15000, 'POST');
+            const cName = (found.Names && found.Names[0] ? found.Names[0].replace(/^\//, '') : cleanId);
+            writeSystemLog('SYSTEM-DOCKER', `DOCKER-${action.toUpperCase()}`, { operator: session.username, container: cName, id: found.Id.slice(0, 12) });
+            const labelIndo = action === 'stop' ? 'dihentikan' : (action === 'start' ? 'dijalankan' : 'di-restart');
+            return res.json({ success: true, message: `Container "${cName}" berhasil ${labelIndo}.` });
+        }
+
+        execFile('docker', [action, cleanId], { timeout: 15000 }, (err, stdout, stderr) => {
+            if (err) {
+                return res.status(400).json({ success: false, message: (stderr || err.message || 'Docker tidak tersedia di lingkungan ini.').trim() });
+            }
+            writeSystemLog('SYSTEM-DOCKER', `DOCKER-${action.toUpperCase()}`, { operator: session.username, container: cleanId });
+            const labelIndo = action === 'stop' ? 'dihentikan' : (action === 'start' ? 'dijalankan' : 'di-restart');
+            res.json({ success: true, message: `Container "${cleanId}" berhasil ${labelIndo}.` });
+        });
+    } catch (e) {
+        res.status(500).json({ success: false, message: `Gagal ${action} container: ${e.message}` });
+    }
+});
+
+app.post('/api/system/power', (req, res) => {
+    const { token, action, confirm } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+    if (action !== 'reboot' && action !== 'poweroff') {
+        return res.status(400).json({ success: false, message: 'Aksi power harus reboot atau poweroff.' });
+    }
+    if (confirm !== 'CONFIRM_POWER_ACTION') {
+        return res.status(400).json({ success: false, message: 'Konfirmasi tindakan power diperlukan.' });
+    }
+
+    const inContainer = fs.existsSync('/.dockerenv');
+    const isRoot = typeof process.getuid === 'function' ? process.getuid() === 0 : false;
+    let hostPid1Accessible = false;
+    if (fs.existsSync('/proc/1/cmdline')) {
+        try {
+            const pid1Cmd = fs.readFileSync('/proc/1/cmdline', 'utf8');
+            hostPid1Accessible = pid1Cmd.includes('systemd') || pid1Cmd.includes('/sbin/init');
+        } catch (e) {}
+    }
+
+    if (inContainer && (!isRoot || !hostPid1Accessible)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Kontainer tidak memiliki akses PID host (pastikan docker-compose.yml memakai pid: "host" dan privileged: true pada server Debian 13).'
+        });
+    }
+    const hasBareMetalPower = fs.existsSync('/run/systemd/system') || fs.existsSync('/sbin/reboot') || fs.existsSync('/usr/sbin/reboot');
+    if (!inContainer && (!isRoot || !hasBareMetalPower)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Perintah reboot/matikan host hanya tersedia pada server Debian 13 asli (root / Docker Compose privileged).'
+        });
+    }
+
+    writeSystemLog('SYSTEM-POWER', `HOST-${action.toUpperCase()}`, { operator: session.username, timestamp: new Date().toISOString() });
+    const labelMsg = action === 'reboot'
+        ? 'Perintah REBOOT dikirim ke Debian 13. Server akan hidup kembali dalam beberapa saat.'
+        : 'Perintah SHUTDOWN dikirim ke Debian 13. Komputer sedang dimatikan.';
+    res.json({ success: true, message: labelMsg });
+
+    setTimeout(() => {
+        if (inContainer) {
+            execFile('nsenter', ['-t', '1', '-m', '-u', '-n', '-i', '/bin/systemctl', action], (err) => {
+                if (err) {
+                    execFile('nsenter', ['-t', '1', '-m', '-u', '-n', '-i', action === 'reboot' ? '/sbin/reboot' : '/sbin/poweroff'], () => {});
+                }
+            });
+        } else {
+            execFile('systemctl', [action], (err) => {
+                if (err) execFile(action === 'reboot' ? '/sbin/reboot' : '/sbin/poweroff', () => {});
+            });
+        }
+    }, 800);
+});
+
+app.post('/api/system/cron', async (req, res) => {
+    const { token } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+    try {
+        const result = await getHostCronJobs();
+        res.json({ success: true, ...result });
     } catch (e) {
         res.status(500).json({ success: false, message: e.message });
     }

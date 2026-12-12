@@ -720,8 +720,8 @@
                             </div>
                         </div>
 
-                        <div class="flex flex-wrap items-center justify-between md:justify-end gap-3 shrink-0">
-                            <div class="flex items-center gap-2 text-xs">
+                        <div class="flex flex-wrap items-center justify-between md:justify-end gap-2 shrink-0">
+                            <div class="flex items-center gap-2 text-xs mr-1">
                                 <i class="fa-brands fa-docker text-sky-600 text-base"></i>
                                 <div class="tabular-nums">
                                     <span class="block text-[11px] text-slate-500">Docker Engine</span>
@@ -730,6 +730,12 @@
                             </div>
                             <button type="button" onclick="fetchHostMetrics(true)" id="btnRefreshHostMetrics" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shrink-0 shadow-xs">
                                 <i class="fa-solid fa-rotate mr-1"></i>Segarkan Host
+                            </button>
+                            <button type="button" onclick="confirmHostPowerAction('reboot')" class="px-3 py-1.5 text-xs font-semibold text-amber-800 bg-amber-500/12 border border-amber-500/25 rounded-xl hover:bg-amber-500 hover:text-white transition-colors whitespace-nowrap shrink-0">
+                                <i class="fa-solid fa-arrows-rotate mr-1"></i>Reboot
+                            </button>
+                            <button type="button" onclick="confirmHostPowerAction('poweroff')" class="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-500/12 border border-red-500/25 rounded-xl hover:bg-red-600 hover:text-white transition-colors whitespace-nowrap shrink-0">
+                                <i class="fa-solid fa-power-off mr-1"></i>Matikan
                             </button>
                         </div>
                     </div>
@@ -793,6 +799,78 @@
                         </div>
                     </div>
 
+                    <!-- CPU Power Settings (linux-cpupower) -->
+                    <div id="cpuPowerControlPanel" class="liquid-glass rounded-[24px] p-4 sm:p-5 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-900/8 pb-3.5">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-9 h-9 rounded-xl bg-amber-500/12 border border-amber-500/25 text-amber-600 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-bolt text-xs"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-semibold text-slate-900">Pengaturan Power CPU (linux-cpupower)</h3>
+                                    <p id="cpuPowerDriverSubtitle" class="text-xs text-slate-500 mt-0.5 truncate tabular-nums">Memeriksa driver cpufreq kernel...</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-4 text-xs tabular-nums shrink-0">
+                                <div>
+                                    <span class="block text-[11px] text-slate-500">Frekuensi Aktif</span>
+                                    <span id="cpuPowerCurFreq" class="font-mono font-semibold text-slate-900">- MHz</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[11px] text-slate-500">Governor Aktif</span>
+                                    <span id="cpuPowerActiveGov" class="font-mono font-semibold text-blue-700">-</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="cpuPowerUnsupportedNotice" class="hidden rounded-2xl bg-slate-900/5 border border-slate-900/8 px-4 py-3 text-xs text-slate-600 flex items-start gap-2.5">
+                            <i class="fa-solid fa-circle-info text-blue-600 mt-0.5 shrink-0"></i>
+                            <span id="cpuPowerUnsupportedText">Driver cpufreq tidak tersedia pada environment ini. Pengaturan linux-cpupower akan aktif otomatis di server Debian 13 fisik.</span>
+                        </div>
+
+                        <div id="cpuPowerControlsBody" class="hidden space-y-3.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-[11px] font-semibold text-slate-500 mr-1">Preset Cepat:</span>
+                                    <button type="button" data-gov="powersave" onclick="applyCpuPowerPreset('powersave')" class="cpu-preset-btn px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs">
+                                        <i class="fa-solid fa-leaf mr-1"></i>Powersave
+                                    </button>
+                                    <button type="button" data-gov="schedutil" onclick="applyCpuPowerPreset('schedutil')" class="cpu-preset-btn px-3 py-1.5 text-xs font-semibold text-blue-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs">
+                                        <i class="fa-solid fa-scale-balanced mr-1"></i>Schedutil
+                                    </button>
+                                    <button type="button" data-gov="performance" onclick="applyCpuPowerPreset('performance')" class="cpu-preset-btn px-3 py-1.5 text-xs font-semibold text-amber-800 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs">
+                                        <i class="fa-solid fa-gauge-high mr-1"></i>Performance
+                                    </button>
+                                </div>
+                                <span id="cpuPowerHwBounds" class="text-[11px] font-mono text-slate-500 tabular-nums">Hardware: -</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                                <div>
+                                    <label for="cpuPowerGovernorSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Governor CPU</label>
+                                    <select id="cpuPowerGovernorSelect" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono outline-none"></select>
+                                </div>
+                                <div>
+                                    <label for="cpuPowerMinFreq" class="block text-[11px] font-semibold text-slate-600 mb-1">Min Frekuensi (MHz)</label>
+                                    <input type="number" id="cpuPowerMinFreq" step="10" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono outline-none tabular-nums" placeholder="800">
+                                </div>
+                                <div>
+                                    <label for="cpuPowerMaxFreq" class="block text-[11px] font-semibold text-slate-600 mb-1">Max Frekuensi (MHz)</label>
+                                    <input type="number" id="cpuPowerMaxFreq" step="10" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono outline-none tabular-nums" placeholder="3600">
+                                </div>
+                                <div id="cpuPowerEppWrapper" class="hidden">
+                                    <label for="cpuPowerEppSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Profil EPP</label>
+                                    <select id="cpuPowerEppSelect" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono outline-none"></select>
+                                </div>
+                                <div class="sm:col-span-2 lg:col-span-1 flex justify-end">
+                                    <button type="button" id="btnApplyCpuPower" onclick="submitCpuPowerSettings()" class="w-full px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors shadow-xs">
+                                        <i class="fa-solid fa-check mr-1.5"></i>Terapkan
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="liquid-glass rounded-[24px] overflow-hidden">
                         <div class="px-5 py-3.5 border-b border-slate-900/8 flex flex-wrap items-center justify-between gap-2">
                             <div>
@@ -809,11 +887,49 @@
                                         <th class="py-3 px-4">Image</th>
                                         <th class="py-3 px-4">Port</th>
                                         <th class="py-3 px-4">Uptime / Status</th>
-                                        <th class="py-3 px-4 text-right">Kondisi</th>
+                                        <th class="py-3 px-4">Kondisi</th>
+                                        <th class="py-3 px-4 text-right">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="dockerContainersTableBody" class="divide-y divide-slate-900/5 tabular-nums">
-                                    <tr><td colspan="5" class="py-6 px-4 text-center text-slate-400">Memuat container Docker...</td></tr>
+                                    <tr><td colspan="6" class="py-6 px-4 text-center text-slate-400">Memuat container Docker...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Host Cron Jobs List -->
+                    <div class="liquid-glass rounded-[24px] overflow-hidden">
+                        <div class="px-5 py-3.5 border-b border-slate-900/8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                                    <i class="fa-regular fa-calendar-check text-blue-600 text-xs"></i>
+                                    <span>Cron Job Terjadwal (Debian 13)</span>
+                                </h3>
+                                <p id="cronSummarySubtitle" class="text-xs text-slate-500 mt-0.5 tabular-nums">Memuat jadwal cron sistem...</p>
+                            </div>
+                            <div class="flex items-center gap-2 w-full sm:w-auto">
+                                <div class="relative flex-1 sm:w-56">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[11px]"></i>
+                                    <input type="text" id="cronSearchInput" oninput="renderHostCronTable()" placeholder="Filter perintah atau sumber..." class="liquid-input w-full rounded-xl pl-8 pr-3 py-1.5 text-xs outline-none">
+                                </div>
+                                <button type="button" onclick="fetchHostCronJobs(true)" id="btnRefreshCron" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shrink-0 shadow-xs">
+                                    <i class="fa-solid fa-rotate mr-1"></i>Muat Ulang
+                                </button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto max-h-[340px]">
+                            <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
+                                <thead>
+                                    <tr class="bg-white/40 text-slate-600 font-semibold">
+                                        <th class="py-3 px-4">Jadwal</th>
+                                        <th class="py-3 px-4">User</th>
+                                        <th class="py-3 px-4">Perintah / Script</th>
+                                        <th class="py-3 px-4 text-right">Sumber</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cronJobsTableBody" class="divide-y divide-slate-900/5 tabular-nums">
+                                    <tr><td colspan="4" class="py-6 px-4 text-center text-slate-400">Memuat jadwal cron...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -2420,28 +2536,42 @@
                     const tbody = el('dockerContainersTableBody');
                     if (tbody) {
                         if (!dk.available) {
-                            tbody.innerHTML = `<tr><td colspan="5" class="py-6 px-4 text-center text-slate-500">${escapeHtml(dk.reason || 'Docker socket tidak tersedia.')}</td></tr>`;
+                            tbody.innerHTML = `<tr><td colspan="6" class="py-6 px-4 text-center text-slate-500">${escapeHtml(dk.reason || 'Docker socket tidak tersedia.')}</td></tr>`;
                         } else if (!Array.isArray(dk.containers) || dk.containers.length === 0) {
-                            tbody.innerHTML = '<tr><td colspan="5" class="py-6 px-4 text-center text-slate-400">Belum ada container Docker yang terdeteksi.</td></tr>';
+                            tbody.innerHTML = '<tr><td colspan="6" class="py-6 px-4 text-center text-slate-400">Belum ada container Docker yang terdeteksi.</td></tr>';
                         } else {
                             tbody.innerHTML = dk.containers.map(c => {
                                 const isRun = c.state === 'running';
+                                const cidEsc = escapeHtml(c.id);
+                                const cnameEsc = escapeHtml(c.name);
+                                const actionHtml = isRun
+                                    ? `<div class="inline-flex items-center justify-end gap-1.5">
+                                           <button type="button" data-cid="${cidEsc}" data-cname="${cnameEsc}" data-cact="restart" onclick="handleDockerActionClick(this)" class="px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-white/75 border border-blue-300/60 rounded-lg hover:bg-blue-50 transition-colors">Restart</button>
+                                           <button type="button" data-cid="${cidEsc}" data-cname="${cnameEsc}" data-cact="stop" onclick="handleDockerActionClick(this)" class="px-2.5 py-1 text-[11px] font-semibold text-red-700 bg-white/75 border border-red-300/60 rounded-lg hover:bg-red-50 transition-colors">Stop</button>
+                                       </div>`
+                                    : `<div class="inline-flex items-center justify-end gap-1.5">
+                                           <button type="button" data-cid="${cidEsc}" data-cname="${cnameEsc}" data-cact="start" onclick="handleDockerActionClick(this)" class="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-white/75 border border-emerald-300/70 rounded-lg hover:bg-emerald-50 transition-colors">Start</button>
+                                       </div>`;
                                 return `
                                     <tr class="hover:bg-white/60 transition-colors">
                                         <td class="py-3 px-4 font-semibold text-slate-900">
-                                            <div>${escapeHtml(c.name)}</div>
-                                            <div class="text-[10px] font-mono font-normal text-slate-400">${escapeHtml(c.id)}</div>
+                                            <div>${cnameEsc}</div>
+                                            <div class="text-[10px] font-mono font-normal text-slate-400">${cidEsc}</div>
                                         </td>
                                         <td class="py-3 px-4 font-mono text-blue-700">${escapeHtml(c.image)}</td>
                                         <td class="py-3 px-4 font-mono text-slate-600">${escapeHtml(c.ports || '-')}</td>
                                         <td class="py-3 px-4 text-slate-600">${escapeHtml(c.status || '-')}</td>
-                                        <td class="py-3 px-4 text-right font-semibold ${isRun ? 'text-emerald-700' : 'text-red-600'}">
+                                        <td class="py-3 px-4 font-semibold ${isRun ? 'text-emerald-700' : 'text-red-600'}">
                                             ${isRun ? 'Running' : escapeHtml(c.state || 'Stopped')}
                                         </td>
+                                        <td class="py-3 px-4 text-right">${actionHtml}</td>
                                     </tr>`;
                             }).join('');
                         }
                     }
+                }
+                if (h.cpupower) {
+                    renderCpuPowerSection(h.cpupower);
                 }
                 if (manual) showToast('Statistik Debian & Docker diperbarui.', 'success');
             } catch (e) {
@@ -2451,10 +2581,280 @@
             }
         }
 
+        let lastCpuPowerState = null;
+
+        function formatCpuFreqDisplay(mhz) {
+            const val = Number(mhz);
+            if (!Number.isFinite(val) || val <= 0) return '- MHz';
+            if (val >= 1000) return `${(val / 1000).toFixed(2)} GHz (${val} MHz)`;
+            return `${val} MHz`;
+        }
+
+        function renderCpuPowerSection(cp, forceSyncInputs = false) {
+            if (!cp) return;
+            lastCpuPowerState = cp;
+
+            const curFreqEl = el('cpuPowerCurFreq');
+            const activeGovEl = el('cpuPowerActiveGov');
+            const subtitleEl = el('cpuPowerDriverSubtitle');
+            const noticeEl = el('cpuPowerUnsupportedNotice');
+            const noticeTextEl = el('cpuPowerUnsupportedText');
+            const bodyEl = el('cpuPowerControlsBody');
+
+            if (curFreqEl) {
+                curFreqEl.textContent = formatCpuFreqDisplay(cp.currentFreqMhzAvg);
+            }
+            if (activeGovEl) {
+                activeGovEl.textContent = cp.activeGovernor ? cp.activeGovernor : (cp.cpufreqSupported ? '-' : 'N/A');
+            }
+
+            if (!cp.cpufreqSupported) {
+                if (subtitleEl) {
+                    subtitleEl.textContent = cp.cpupowerInstalled
+                        ? 'linux-cpupower terpasang · cpufreq VM tidak aktif'
+                        : 'Mode VM/Sandbox · cpufreq kernel nonaktif';
+                }
+                if (noticeTextEl && cp.reason) noticeTextEl.textContent = cp.reason;
+                if (noticeEl) noticeEl.classList.remove('hidden');
+                if (bodyEl) bodyEl.classList.add('hidden');
+                return;
+            }
+
+            if (noticeEl) noticeEl.classList.add('hidden');
+            if (bodyEl) bodyEl.classList.remove('hidden');
+
+            if (subtitleEl) {
+                const toolBadge = cp.cpupowerInstalled ? 'linux-cpupower aktif' : 'sysfs cpufreq';
+                subtitleEl.textContent = `Driver: ${cp.driver || 'cpufreq'} · ${toolBadge} · ${cp.coreCount || 1} Core`;
+            }
+
+            const boundsEl = el('cpuPowerHwBounds');
+            if (boundsEl) {
+                boundsEl.textContent = (cp.hwMinMhz && cp.hwMaxMhz)
+                    ? `Batas Hardware: ${cp.hwMinMhz}–${cp.hwMaxMhz} MHz`
+                    : 'Batas Hardware: -';
+            }
+
+            const govSelect = el('cpuPowerGovernorSelect');
+            if (govSelect && Array.isArray(cp.availableGovernors)) {
+                const newSig = cp.availableGovernors.join(',');
+                if (govSelect.dataset.sig !== newSig) {
+                    govSelect.innerHTML = cp.availableGovernors
+                        .map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`)
+                        .join('');
+                    govSelect.dataset.sig = newSig;
+                }
+                if ((forceSyncInputs || document.activeElement !== govSelect) && cp.activeGovernor) {
+                    govSelect.value = cp.activeGovernor;
+                }
+            }
+
+            document.querySelectorAll('.cpu-preset-btn').forEach(btn => {
+                const gov = btn.getAttribute('data-gov');
+                const supported = Array.isArray(cp.availableGovernors) && cp.availableGovernors.includes(gov);
+                btn.disabled = !supported;
+                btn.classList.toggle('opacity-40', !supported);
+                btn.classList.toggle('cursor-not-allowed', !supported);
+                const isActive = cp.activeGovernor === gov;
+                btn.classList.toggle('ring-2', isActive);
+                btn.classList.toggle('ring-blue-500/60', isActive);
+            });
+
+            const minInput = el('cpuPowerMinFreq');
+            const maxInput = el('cpuPowerMaxFreq');
+            if (minInput) {
+                if (cp.hwMinMhz) minInput.min = cp.hwMinMhz;
+                if (cp.hwMaxMhz) minInput.max = cp.hwMaxMhz;
+                if ((forceSyncInputs || document.activeElement !== minInput) && cp.scalingMinMhz) {
+                    minInput.value = cp.scalingMinMhz;
+                }
+            }
+            if (maxInput) {
+                if (cp.hwMinMhz) maxInput.min = cp.hwMinMhz;
+                if (cp.hwMaxMhz) maxInput.max = cp.hwMaxMhz;
+                if ((forceSyncInputs || document.activeElement !== maxInput) && cp.scalingMaxMhz) {
+                    maxInput.value = cp.scalingMaxMhz;
+                }
+            }
+
+            const eppWrap = el('cpuPowerEppWrapper');
+            const eppSelect = el('cpuPowerEppSelect');
+            if (eppWrap && eppSelect) {
+                if (Array.isArray(cp.availableEpp) && cp.availableEpp.length > 0) {
+                    eppWrap.classList.remove('hidden');
+                    const eppSig = cp.availableEpp.join(',');
+                    if (eppSelect.dataset.sig !== eppSig) {
+                        eppSelect.innerHTML = cp.availableEpp
+                            .map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`)
+                            .join('');
+                        eppSelect.dataset.sig = eppSig;
+                    }
+                    if ((forceSyncInputs || document.activeElement !== eppSelect) && cp.activeEpp) {
+                        eppSelect.value = cp.activeEpp;
+                    }
+                } else {
+                    eppWrap.classList.add('hidden');
+                }
+            }
+        }
+
+        async function applyCpuPowerPreset(governor) {
+            if (!lastCpuPowerState || !lastCpuPowerState.cpufreqSupported) return;
+            await submitCpuPowerPayload({ governor });
+        }
+
+        async function submitCpuPowerSettings() {
+            const govSelect = el('cpuPowerGovernorSelect');
+            const minInput = el('cpuPowerMinFreq');
+            const maxInput = el('cpuPowerMaxFreq');
+            const eppWrap = el('cpuPowerEppWrapper');
+            const eppSelect = el('cpuPowerEppSelect');
+
+            const payload = {};
+            if (govSelect && govSelect.value) payload.governor = govSelect.value;
+            if (minInput && minInput.value !== '') payload.minFreqMhz = Number(minInput.value);
+            if (maxInput && maxInput.value !== '') payload.maxFreqMhz = Number(maxInput.value);
+            if (eppWrap && !eppWrap.classList.contains('hidden') && eppSelect && eppSelect.value) {
+                payload.epp = eppSelect.value;
+            }
+            await submitCpuPowerPayload(payload);
+        }
+
+        async function submitCpuPowerPayload(payload) {
+            const btn = el('btnApplyCpuPower');
+            const prevHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Menerapkan...';
+            }
+            try {
+                const { ok, data } = await apiPost('/api/system/cpupower', {
+                    token: getAuthToken(),
+                    ...payload
+                });
+                if (ok && data && data.success) {
+                    showToast(data.message || 'Pengaturan linux-cpupower berhasil diterapkan.', 'success');
+                    if (data.cpupower) renderCpuPowerSection(data.cpupower, true);
+                    else fetchHostMetrics(false);
+                } else {
+                    showToast((data && data.message) || 'Gagal menerapkan pengaturan CPU power.', 'error');
+                }
+            } catch (e) {
+                showToast('Gagal menghubungi server untuk pengaturan CPU power.', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = prevHtml || '<i class="fa-solid fa-check mr-1.5"></i>Terapkan';
+                }
+            }
+        }
+
+        let cachedHostCronJobs = [];
+
+        function handleDockerActionClick(btn) {
+            const id = btn.getAttribute('data-cid') || '';
+            const name = btn.getAttribute('data-cname') || id;
+            const action = btn.getAttribute('data-cact') || '';
+            if (!id || !action) return;
+            const actionVerb = action === 'stop' ? 'Hentikan' : (action === 'start' ? 'Jalankan' : 'Restart');
+            showConfirmDialog({
+                title: `${actionVerb} Container Docker`,
+                message: `${actionVerb} aplikasi container "${name}" (${id}) sekarang?`,
+                confirmLabel: actionVerb,
+                danger: action === 'stop',
+                onConfirm: async () => {
+                    const { ok, data } = await apiPost('/api/system/docker/action', {
+                        token: getAuthToken(),
+                        containerId: id,
+                        action
+                    });
+                    showToast((data && data.message) || 'Diproses.', ok && data && data.success ? 'success' : 'error');
+                    fetchHostMetrics(false);
+                }
+            });
+        }
+
+        function confirmHostPowerAction(action) {
+            const isReboot = action === 'reboot';
+            showConfirmDialog({
+                title: isReboot ? 'Reboot Komputer Debian 13' : 'Matikan Komputer Debian 13',
+                message: isReboot
+                    ? 'Anda yakin ingin me-reboot server Debian 13 sekarang? Semua koneksi dan layanan Docker akan terhenti sementara saat restart.'
+                    : 'PERINGATAN: Komputer Debian 13 akan dimatikan (shutdown) total dan harus dinyalakan ulang secara fisik. Lanjutkan?',
+                confirmLabel: isReboot ? 'Ya, Reboot Sekarang' : 'Ya, Matikan Komputer',
+                danger: true,
+                onConfirm: async () => {
+                    const { ok, data } = await apiPost('/api/system/power', {
+                        token: getAuthToken(),
+                        action,
+                        confirm: 'CONFIRM_POWER_ACTION'
+                    });
+                    showToast((data && data.message) || 'Permintaan power diproses.', ok && data && data.success ? 'success' : 'error');
+                }
+            });
+        }
+
+        async function fetchHostCronJobs(manual = false) {
+            if (userRole !== 'admin') return;
+            const btn = el('btnRefreshCron');
+            if (manual && btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Memuat...';
+            try {
+                const { ok, data } = await apiPost('/api/system/cron', { token: getAuthToken() });
+                if (!ok || !data || !data.success) return;
+                cachedHostCronJobs = Array.isArray(data.jobs) ? data.jobs : [];
+                if (el('cronSummarySubtitle')) {
+                    const srcList = Array.isArray(data.sourcesScanned) && data.sourcesScanned.length > 0
+                        ? data.sourcesScanned.join(', ')
+                        : 'Tidak ada berkas cron aktif';
+                    el('cronSummarySubtitle').textContent = `${cachedHostCronJobs.length} tugas · Sumber: ${srcList}`;
+                }
+                renderHostCronTable();
+                if (manual) showToast('Daftar cron job diperbarui.', 'success');
+            } catch (e) {
+                if (manual) showToast('Gagal memuat cron job host.', 'error');
+            } finally {
+                if (manual && btn) btn.innerHTML = '<i class="fa-solid fa-rotate mr-1"></i>Muat Ulang';
+            }
+        }
+
+        function renderHostCronTable() {
+            const tbody = el('cronJobsTableBody');
+            if (!tbody) return;
+            const q = (el('cronSearchInput')?.value || '').toLowerCase().trim();
+            const list = q
+                ? cachedHostCronJobs.filter(j =>
+                    (j.schedule || '').toLowerCase().includes(q) ||
+                    (j.scheduleHuman || '').toLowerCase().includes(q) ||
+                    (j.user || '').toLowerCase().includes(q) ||
+                    (j.command || '').toLowerCase().includes(q) ||
+                    (j.source || '').toLowerCase().includes(q))
+                : cachedHostCronJobs;
+
+            if (list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="py-6 px-4 text-center text-slate-400">Tidak ada cron job yang ditemukan atau cocok dengan filter.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = list.map(j => `
+                <tr class="hover:bg-white/60 transition-colors">
+                    <td class="py-3 px-4">
+                        <div class="font-mono font-semibold text-blue-700">${escapeHtml(j.schedule)}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(j.scheduleHuman || '')}</div>
+                    </td>
+                    <td class="py-3 px-4 font-mono text-slate-700">${escapeHtml(j.user || 'root')}</td>
+                    <td class="py-3 px-4 font-mono text-slate-900 max-w-md break-all">${escapeHtml(j.command)}</td>
+                    <td class="py-3 px-4 text-right font-mono text-slate-500 whitespace-nowrap">${escapeHtml(j.source)}</td>
+                </tr>
+            `).join('');
+        }
+
         function startPolling() {
             if (pollTimer) clearInterval(pollTimer);
             fetchMonitor();
-            if (userRole === 'admin') fetchHostMetrics(false);
+            if (userRole === 'admin') {
+                fetchHostMetrics(false);
+                fetchHostCronJobs(false);
+            }
             if (!speedTestInitialDone) {
                 speedTestInitialDone = true;
                 runLiveSpeedTest(false);
@@ -2725,7 +3125,7 @@
             }
 
             if (t === 'pembayaran-portal') loadPembayaranDataPortal();
-            if (t === 'home' && userRole === 'admin') fetchHostMetrics(false);
+            if (t === 'home' && userRole === 'admin') { fetchHostMetrics(false); fetchHostCronJobs(false); }
             if (t === 'user-manager') resetMktkForm();
             if (t === 'users' && userRole === 'admin') loadWebUsers();
         }
