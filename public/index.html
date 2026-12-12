@@ -557,6 +557,10 @@
             <!-- Zone 2: Integrated Desktop Glass Segmented Nav Bar -->
             <nav class="hidden lg:flex items-center gap-1 p-1 rounded-2xl liquid-segment shrink-0" aria-label="Navigasi Utama">
                 <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-item px-3.5 py-1.5 rounded-xl text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-2">
+                    <i class="fa-solid fa-house text-xs"></i>
+                    <span>Home</span>
+                </button>
+                <button type="button" onclick="switchTab('monitor')" id="nav-monitor" class="nav-item px-3.5 py-1.5 rounded-xl text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-2">
                     <i class="fa-solid fa-desktop text-xs"></i>
                     <span>Monitor</span>
                 </button>
@@ -571,10 +575,6 @@
                 <button type="button" onclick="switchTab('users')" id="nav-users" class="nav-item admin-only hidden px-3.5 py-1.5 rounded-xl text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-2">
                     <i class="fa-solid fa-users text-xs"></i>
                     <span>Pelanggan</span>
-                </button>
-                <button type="button" onclick="switchTab('mac-history'); loadMacHistoryList();" id="nav-mac-history" class="nav-item admin-only hidden px-3.5 py-1.5 rounded-xl text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-2">
-                    <i class="fa-solid fa-microchip text-xs"></i>
-                    <span>Riwayat MAC</span>
                 </button>
             </nav>
 
@@ -601,7 +601,7 @@
         <!-- CLEAN WORKSPACE SUB-HEADER (CONTEXT & SESSION) -->
         <div class="flex items-center justify-between gap-3 px-1.5 text-xs text-slate-500 tabular-nums">
             <div class="flex items-center gap-2 min-w-0 truncate">
-                <span id="headerSectionTitle" class="font-semibold text-slate-800 whitespace-nowrap">Monitor Perangkat</span>
+                <span id="headerSectionTitle" class="font-semibold text-slate-800 whitespace-nowrap">Rangkuman Sistem</span>
                 <span aria-hidden="true">·</span>
                 <span class="text-blue-700 font-medium truncate">Hanya di dalam rumah</span>
             </div>
@@ -615,8 +615,10 @@
         <!-- MAIN VIEWPORT -->
         <div class="flex-1 flex flex-col min-w-0 gap-4">
             <main class="flex-1 space-y-4">
-                <!-- LIVE SYSTEM CLOCK, SERVER UPTIME (AUG 2020), SPEED & MULTI-UNIT DATA USAGE -->
-                <section id="liveSystemTelemetryBar" class="liquid-glass rounded-[22px] overflow-hidden">
+                <!-- TAB 0: HOME (RANGKUMAN UTAMA + MONITOR HOST DEBIAN 13 & DOCKER) -->
+                <div id="content-home" class="tab-content space-y-4">
+                    <!-- LIVE SYSTEM CLOCK, SERVER UPTIME (AUG 2020), SPEED & MULTI-UNIT DATA USAGE -->
+                    <section id="liveSystemTelemetryBar" class="liquid-glass rounded-[22px] overflow-hidden">
                     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-900/8">
                         <div class="p-4 sm:px-5">
                             <span class="text-xs text-slate-500 flex items-center gap-1.5 mb-1">
@@ -657,19 +659,19 @@
                 <!-- ADMIN OVERVIEW TELEMETRY STRIP -->
                 <section id="adminOverviewStrip" class="liquid-glass rounded-[22px] hidden overflow-hidden">
                     <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-900/8">
-                        <div class="p-4 sm:px-5">
+                        <div class="p-4 sm:px-5 cursor-pointer hover:bg-white/35 transition-colors" onclick="switchTab('monitor')">
                             <span class="text-xs text-slate-500 block mb-1">Perangkat Online / Total</span>
                             <span id="admStatDevices" class="font-mono font-semibold text-sm text-slate-900 tabular-nums">0 / 0</span>
                         </div>
-                        <div class="p-4 sm:px-5">
+                        <div class="p-4 sm:px-5 cursor-pointer hover:bg-white/35 transition-colors" onclick="switchTab('monitor')">
                             <span class="text-xs text-slate-500 block mb-1">Akumulasi Trafik</span>
                             <span id="admStatTraffic" class="font-mono font-semibold text-sm text-emerald-700 tabular-nums">0.00 MB</span>
                         </div>
-                        <div class="p-4 sm:px-5">
+                        <div class="p-4 sm:px-5 cursor-pointer hover:bg-white/35 transition-colors" onclick="switchTab('users')">
                             <span class="text-xs text-slate-500 block mb-1">Customer Terdaftar</span>
                             <span id="admStatCustomers" class="font-mono font-semibold text-sm text-blue-700 tabular-nums">0 Akun</span>
                         </div>
-                        <div class="p-4 sm:px-5">
+                        <div class="p-4 sm:px-5 cursor-pointer hover:bg-white/35 transition-colors" onclick="switchTab('user-manager'); loadMktkUserManagerList();">
                             <span class="text-xs text-slate-500 block mb-1">Antrean Pending</span>
                             <span id="admStatPending" class="font-mono font-semibold text-sm text-amber-700 tabular-nums">0 Item</span>
                         </div>
@@ -698,8 +700,129 @@
                     </div>
                 </section>
 
-                <!-- TAB 1: HOME MONITOR -->
-                <div id="content-home" class="tab-content space-y-4">
+                <!-- MONITOR HOST DEBIAN 13 & DOCKER ENGINE (ADMIN ONLY) -->
+                <section id="debianDockerMonitorSection" class="admin-only hidden space-y-4">
+                    <div class="liquid-glass rounded-[22px] p-4 sm:px-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-rose-600 flex items-center justify-center shrink-0">
+                                <i class="fa-brands fa-debian text-lg"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 id="hostOsName" class="text-sm font-bold text-slate-900 truncate">Memuat Sistem Host...</h3>
+                                    <span id="hostHostname" class="text-xs font-mono text-slate-500 truncate">-</span>
+                                </div>
+                                <div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 tabular-nums">
+                                    <span>Kernel <strong id="hostKernel" class="font-mono font-medium text-slate-700">-</strong></span>
+                                    <span aria-hidden="true">·</span>
+                                    <span>Uptime OS: <strong id="hostOsUptime" class="font-mono font-medium text-slate-700">-</strong></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between md:justify-end gap-3 shrink-0">
+                            <div class="flex items-center gap-2 text-xs">
+                                <i class="fa-brands fa-docker text-sky-600 text-base"></i>
+                                <div class="tabular-nums">
+                                    <span class="block text-[11px] text-slate-500">Docker Engine</span>
+                                    <span id="dockerVersionText" class="font-mono font-semibold text-slate-900">Memeriksa...</span>
+                                </div>
+                            </div>
+                            <button type="button" onclick="fetchHostMetrics(true)" id="btnRefreshHostMetrics" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shrink-0 shadow-xs">
+                                <i class="fa-solid fa-rotate mr-1"></i>Segarkan Host
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="liquid-glass-card rounded-[22px] p-4 sm:p-5 space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="text-xs text-slate-500 block">Penggunaan CPU</span>
+                                    <span id="hostCpuPercent" class="font-mono font-bold text-2xl text-slate-900 tabular-nums mt-0.5 block">0.0%</span>
+                                </div>
+                                <div class="w-9 h-9 rounded-xl bg-blue-500/12 border border-blue-500/20 text-blue-600 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-microchip text-xs"></i>
+                                </div>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-slate-900/8 overflow-hidden">
+                                <div id="hostCpuBar" class="h-full rounded-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <div class="text-[11px] text-slate-500 flex items-center justify-between gap-2 tabular-nums">
+                                <span id="hostCpuCores" class="font-mono font-medium text-slate-700">- Core</span>
+                                <span id="hostCpuLoad" class="font-mono truncate">Load: -</span>
+                            </div>
+                        </div>
+
+                        <div class="liquid-glass-card rounded-[22px] p-4 sm:p-5 space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="text-xs text-slate-500 block">Penggunaan RAM</span>
+                                    <span id="hostRamPercent" class="font-mono font-bold text-2xl text-slate-900 tabular-nums mt-0.5 block">0.0%</span>
+                                </div>
+                                <div class="w-9 h-9 rounded-xl bg-indigo-500/12 border border-indigo-500/20 text-indigo-600 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-memory text-xs"></i>
+                                </div>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-slate-900/8 overflow-hidden">
+                                <div id="hostRamBar" class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <div class="text-[11px] text-slate-500 flex items-center justify-between gap-2 tabular-nums">
+                                <span id="hostRamUsedTotal" class="font-mono font-medium text-slate-700">- / -</span>
+                                <span class="font-mono text-emerald-700 font-semibold">Sisa: <span id="hostRamFree">-</span></span>
+                            </div>
+                        </div>
+
+                        <div class="liquid-glass-card rounded-[22px] p-4 sm:p-5 space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="text-xs text-slate-500 block">Penyimpanan Server (<span id="hostDiskMount">/</span>)</span>
+                                    <span id="hostDiskPercent" class="font-mono font-bold text-2xl text-slate-900 tabular-nums mt-0.5 block">0.0%</span>
+                                </div>
+                                <div class="w-9 h-9 rounded-xl bg-emerald-500/12 border border-emerald-500/20 text-emerald-600 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-hard-drive text-xs"></i>
+                                </div>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-slate-900/8 overflow-hidden">
+                                <div id="hostDiskBar" class="h-full rounded-full bg-emerald-600 transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <div class="text-[11px] text-slate-500 flex items-center justify-between gap-2 tabular-nums">
+                                <span id="hostDiskUsedTotal" class="font-mono font-medium text-slate-700">- / -</span>
+                                <span class="font-mono text-emerald-700 font-semibold">Sisa: <span id="hostDiskFree">-</span></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="liquid-glass rounded-[24px] overflow-hidden">
+                        <div class="px-5 py-3.5 border-b border-slate-900/8 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-semibold text-slate-900">Aplikasi Docker yang Berjalan</h3>
+                                <p id="dockerSummarySubtitle" class="text-xs text-slate-500 mt-0.5 tabular-nums">Memuat daftar container Docker...</p>
+                            </div>
+                            <span id="dockerRunningRatio" class="text-xs font-mono font-semibold text-emerald-700 tabular-nums">0 / 0 Aktif</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
+                                <thead>
+                                    <tr class="bg-white/40 text-slate-600 font-semibold">
+                                        <th class="py-3 px-4">Nama Aplikasi / Container</th>
+                                        <th class="py-3 px-4">Image</th>
+                                        <th class="py-3 px-4">Port</th>
+                                        <th class="py-3 px-4">Uptime / Status</th>
+                                        <th class="py-3 px-4 text-right">Kondisi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dockerContainersTableBody" class="divide-y divide-slate-900/5 tabular-nums">
+                                    <tr><td colspan="5" class="py-6 px-4 text-center text-slate-400">Memuat container Docker...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+                </div>
+
+                <!-- TAB 1: MONITOR PERANGKAT HOTSPOT -->
+                <div id="content-monitor" class="tab-content hidden space-y-4">
                     <div class="liquid-glass rounded-[20px] p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div class="relative flex-1 max-w-md">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
@@ -1007,38 +1130,17 @@
                     </div>
                 </div>
 
-                <!-- TAB 5: RIWAYAT MAC (ADMIN ONLY) -->
-                <div id="content-mac-history" class="tab-content hidden space-y-4">
-                    <div class="liquid-glass rounded-[20px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div>
-                            <h3 class="text-sm font-semibold text-slate-900">Riwayat Pasangan Perangkat (MAC Address)</h3>
-                            <p class="text-xs text-slate-500 mt-0.5">Pemetaan alamat hardware MAC terhadap login hotspot terakhir.</p>
-                        </div>
-                        <div class="relative w-full sm:w-72">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                            <input type="text" id="macSearchInput" oninput="renderMacHistoryTable()" placeholder="Filter MAC, username, perangkat..." class="liquid-input w-full rounded-xl pl-9 pr-3 py-2 text-xs outline-none">
-                        </div>
-                    </div>
-                    <div class="liquid-glass rounded-[24px] overflow-x-auto">
-                        <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
-                            <thead>
-                                <tr class="bg-white/40 text-slate-600 font-semibold">
-                                    <th class="py-3.5 px-4">Alamat Hardware (MAC)</th>
-                                    <th class="py-3.5 px-4">Username</th>
-                                    <th class="py-3.5 px-4">Nama Perangkat</th>
-                                    <th class="py-3.5 px-4">Aktivitas Terakhir</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tableMacHistoryBody" class="font-mono divide-y divide-slate-900/5 tabular-nums"></tbody>
-                        </table>
-                    </div>
-                </div>
+                <!-- TAB 4: AKUN PELANGGAN BERAKHIR -->
             </main>
         </div>
 
         <!-- COMPACT FLOATING GLASS MOBILE DOCK (iOS LIQUID GLASS PILL BAR) -->
         <nav id="globalTaskbar" class="lg:hidden fixed bottom-3 inset-x-3 max-w-lg mx-auto liquid-glass-strong rounded-[22px] p-1.5 z-40 hidden items-center gap-1" aria-label="Navigasi Mobile">
             <button type="button" onclick="switchTab('home')" id="tab-home" class="mobile-nav-item flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
+                <i class="fa-solid fa-house text-[13px]"></i>
+                <span class="text-[10px] font-semibold truncate">Home</span>
+            </button>
+            <button type="button" onclick="switchTab('monitor')" id="tab-monitor" class="mobile-nav-item flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
                 <i class="fa-solid fa-desktop text-[13px]"></i>
                 <span class="text-[10px] font-semibold truncate">Monitor</span>
             </button>
@@ -1054,10 +1156,6 @@
                 <i class="fa-solid fa-users text-[13px]"></i>
                 <span class="text-[10px] font-semibold truncate">Akun</span>
             </button>
-            <button type="button" onclick="switchTab('mac-history'); loadMacHistoryList();" id="tab-mac-history" class="mobile-nav-item admin-only hidden flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
-                <i class="fa-solid fa-microchip text-[13px]"></i>
-                <span class="text-[10px] font-semibold truncate">MAC</span>
-            </button>
         </nav>
     </div>
 
@@ -1067,7 +1165,6 @@
         let currentUsername = '';
         let cachedWebCustomers = {};
         let cachedPayments = [];
-        let cachedMacHistory = [];
         let cachedVouchers = { permanent: [], pending: [] };
         let currentTotalVouchers = 0;
         let currentCustomerMaxLimit = 5;
@@ -1077,11 +1174,11 @@
         let pendingConfirmCallback = null;
 
         const SECTION_TITLES = {
-            'home': 'Monitor Perangkat',
+            'home': 'Home · Rangkuman Sistem',
+            'monitor': 'Monitor Perangkat',
             'users': 'Pelanggan Web',
             'user-manager': 'Manajemen Voucher',
-            'pembayaran-portal': 'Portal Pembayaran',
-            'mac-history': 'Riwayat MAC'
+            'pembayaran-portal': 'Portal Pembayaran'
         };
 
         function el(id) { return document.getElementById(id); }
@@ -1904,35 +2001,6 @@
             }
         }
 
-        async function loadMacHistoryList() {
-            const { ok, data } = await apiPost('/api/admin/get-mac-history', { token: getAuthToken() });
-            if (ok && data.success) {
-                cachedMacHistory = data.history || [];
-                renderMacHistoryTable();
-            }
-        }
-
-        function renderMacHistoryTable() {
-            const q = (el('macSearchInput')?.value || '').toLowerCase().trim();
-            const list = q
-                ? cachedMacHistory.filter(i =>
-                    (i.mac || '').toLowerCase().includes(q) ||
-                    (i.username || '').toLowerCase().includes(q) ||
-                    (i.device_name || '').toLowerCase().includes(q))
-                : cachedMacHistory;
-            let rows = '';
-            list.forEach(item => {
-                rows += `
-                    <tr class="hover:bg-white/60 transition-colors">
-                        <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(item.mac)}</td>
-                        <td class="py-3 px-4 font-sans font-medium text-blue-700">${escapeHtml(item.username)}</td>
-                        <td class="py-3 px-4 font-sans text-slate-700">${escapeHtml(item.device_name)}</td>
-                        <td class="py-3 px-4 text-slate-500">${formatWibDate(item.last_login)}</td>
-                    </tr>`;
-            });
-            el('tableMacHistoryBody').innerHTML = rows || '<tr><td colspan="4" class="py-6 px-4 text-center font-sans text-slate-400">Tidak ada data MAC yang cocok.</td></tr>';
-        }
-
         function resetCustomerForm() {
             ['oldUsername', 'newCustUser', 'newCustPass', 'newCustEmail', 'allowedUsersList', 'allowedProfilesList', 'expDateValue', 'maxUserLimitInput', 'newCustHarga', 'newCustTimeoutNilai'].forEach(id => {
                 if (el(id)) el(id).value = '';
@@ -2265,14 +2333,136 @@
             showEl('pwaGuideModal');
         }
 
+        function formatStorageGigabytes(bytes) {
+            const b = Number(bytes) || 0;
+            if (b <= 0) return '0 GB';
+            const tb = b / Math.pow(1024, 4);
+            if (tb >= 1) return `${tb.toFixed(2)} TB`;
+            const gb = b / Math.pow(1024, 3);
+            if (gb >= 1) return `${gb.toFixed(2)} GB`;
+            return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+        }
+
+        function applyGaugeColor(barEl, pct, baseColorClass) {
+            if (!barEl) return;
+            barEl.style.width = `${Math.max(2, Math.min(100, pct))}%`;
+            barEl.classList.remove('bg-blue-600', 'bg-indigo-600', 'bg-emerald-600', 'bg-amber-500', 'bg-red-600');
+            if (pct >= 90) barEl.classList.add('bg-red-600');
+            else if (pct >= 75) barEl.classList.add('bg-amber-500');
+            else barEl.classList.add(baseColorClass);
+        }
+
+        async function fetchHostMetrics(manual = false) {
+            if (userRole !== 'admin') return;
+            const btn = el('btnRefreshHostMetrics');
+            if (manual && btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Memuat...';
+            try {
+                const { ok, data: h } = await apiPost('/api/system/host', { token: getAuthToken() });
+                if (!ok || !h || !h.success) return;
+
+                if (h.os) {
+                    if (el('hostOsName')) el('hostOsName').textContent = h.os.prettyName || 'Debian Linux';
+                    if (el('hostHostname')) el('hostHostname').textContent = h.os.hostname ? `@${h.os.hostname}` : '';
+                    if (el('hostKernel')) el('hostKernel').textContent = h.os.kernel || '-';
+                    if (el('hostOsUptime')) el('hostOsUptime').textContent = h.os.uptimeFormatted || '-';
+                }
+
+                if (h.cpu) {
+                    const cpuPct = Number(h.cpu.percent) || 0;
+                    if (el('hostCpuPercent')) el('hostCpuPercent').textContent = `${cpuPct.toFixed(1)}%`;
+                    applyGaugeColor(el('hostCpuBar'), cpuPct, 'bg-blue-600');
+                    if (el('hostCpuCores')) el('hostCpuCores').textContent = `${h.cpu.cores || 1} Core`;
+                    if (el('hostCpuLoad')) {
+                        const loads = Array.isArray(h.cpu.loadAvg) ? h.cpu.loadAvg.join(' · ') : '-';
+                        el('hostCpuLoad').textContent = `Load: ${loads}`;
+                    }
+                }
+
+                if (h.memory) {
+                    const ramPct = Number(h.memory.usedPercent) || 0;
+                    if (el('hostRamPercent')) el('hostRamPercent').textContent = `${ramPct.toFixed(1)}%`;
+                    applyGaugeColor(el('hostRamBar'), ramPct, 'bg-indigo-600');
+                    if (el('hostRamUsedTotal')) {
+                        el('hostRamUsedTotal').textContent = `${formatStorageGigabytes(h.memory.usedBytes)} / ${formatStorageGigabytes(h.memory.totalBytes)}`;
+                    }
+                    if (el('hostRamFree')) el('hostRamFree').textContent = formatStorageGigabytes(h.memory.availableBytes);
+                }
+
+                if (h.disk) {
+                    const diskPct = Number(h.disk.usedPercent) || 0;
+                    if (el('hostDiskMount')) el('hostDiskMount').textContent = h.disk.mountPoint || '/';
+                    if (el('hostDiskPercent')) el('hostDiskPercent').textContent = `${diskPct.toFixed(1)}%`;
+                    applyGaugeColor(el('hostDiskBar'), diskPct, 'bg-emerald-600');
+                    if (el('hostDiskUsedTotal')) {
+                        el('hostDiskUsedTotal').textContent = `${formatStorageGigabytes(h.disk.usedBytes)} / ${formatStorageGigabytes(h.disk.totalBytes)}`;
+                    }
+                    if (el('hostDiskFree')) el('hostDiskFree').textContent = formatStorageGigabytes(h.disk.freeBytes);
+                }
+
+                if (h.docker) {
+                    const dk = h.docker;
+                    if (el('dockerVersionText')) {
+                        el('dockerVersionText').textContent = dk.available
+                            ? `v${dk.version}${dk.apiVersion ? ` (API ${dk.apiVersion})` : ''}`
+                            : 'Tidak Terhubung';
+                    }
+                    if (el('dockerRunningRatio')) {
+                        el('dockerRunningRatio').textContent = dk.available
+                            ? `${dk.runningCount} Berjalan / ${dk.totalCount} Total`
+                            : 'Socket Offline';
+                    }
+                    if (el('dockerSummarySubtitle')) {
+                        el('dockerSummarySubtitle').textContent = dk.available
+                            ? `Daftar container dari ${dk.source === 'docker.sock' ? 'Docker Socket Host' : 'Docker CLI'}`
+                            : (dk.reason || 'Docker socket belum terpasang pada host ini.');
+                    }
+
+                    const tbody = el('dockerContainersTableBody');
+                    if (tbody) {
+                        if (!dk.available) {
+                            tbody.innerHTML = `<tr><td colspan="5" class="py-6 px-4 text-center text-slate-500">${escapeHtml(dk.reason || 'Docker socket tidak tersedia.')}</td></tr>`;
+                        } else if (!Array.isArray(dk.containers) || dk.containers.length === 0) {
+                            tbody.innerHTML = '<tr><td colspan="5" class="py-6 px-4 text-center text-slate-400">Belum ada container Docker yang terdeteksi.</td></tr>';
+                        } else {
+                            tbody.innerHTML = dk.containers.map(c => {
+                                const isRun = c.state === 'running';
+                                return `
+                                    <tr class="hover:bg-white/60 transition-colors">
+                                        <td class="py-3 px-4 font-semibold text-slate-900">
+                                            <div>${escapeHtml(c.name)}</div>
+                                            <div class="text-[10px] font-mono font-normal text-slate-400">${escapeHtml(c.id)}</div>
+                                        </td>
+                                        <td class="py-3 px-4 font-mono text-blue-700">${escapeHtml(c.image)}</td>
+                                        <td class="py-3 px-4 font-mono text-slate-600">${escapeHtml(c.ports || '-')}</td>
+                                        <td class="py-3 px-4 text-slate-600">${escapeHtml(c.status || '-')}</td>
+                                        <td class="py-3 px-4 text-right font-semibold ${isRun ? 'text-emerald-700' : 'text-red-600'}">
+                                            ${isRun ? 'Running' : escapeHtml(c.state || 'Stopped')}
+                                        </td>
+                                    </tr>`;
+                            }).join('');
+                        }
+                    }
+                }
+                if (manual) showToast('Statistik Debian & Docker diperbarui.', 'success');
+            } catch (e) {
+                if (manual) showToast('Gagal memuat statistik host Debian.', 'error');
+            } finally {
+                if (manual && btn) btn.innerHTML = '<i class="fa-solid fa-rotate mr-1"></i>Segarkan Host';
+            }
+        }
+
         function startPolling() {
             if (pollTimer) clearInterval(pollTimer);
             fetchMonitor();
+            if (userRole === 'admin') fetchHostMetrics(false);
             if (!speedTestInitialDone) {
                 speedTestInitialDone = true;
                 runLiveSpeedTest(false);
             }
-            pollTimer = setInterval(fetchMonitor, 4000);
+            pollTimer = setInterval(() => {
+                fetchMonitor();
+                if (userRole === 'admin') fetchHostMetrics(false);
+            }, 4000);
         }
 
         async function fetchMonitor() {
@@ -2535,7 +2725,7 @@
             }
 
             if (t === 'pembayaran-portal') loadPembayaranDataPortal();
-            if (t === 'mac-history') loadMacHistoryList();
+            if (t === 'home' && userRole === 'admin') fetchHostMetrics(false);
             if (t === 'user-manager') resetMktkForm();
             if (t === 'users' && userRole === 'admin') loadWebUsers();
         }

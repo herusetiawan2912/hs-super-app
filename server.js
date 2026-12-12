@@ -3,6 +3,9 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const os = require('os');
+const http = require('http');
+const { execFile } = require('child_process');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -681,6 +684,324 @@ app.get('/api/network/speedtest', (req, res) => {
         'Pragma': 'no-cache'
     });
     res.send(SPEEDTEST_PAYLOAD.subarray(0, bytes));
+});
+
+// ================= MONITOR HOST DEBIAN 13 & DOCKER ENGINE =================
+let prevHostCpuSnap = null;
+let lastHostCpuPercent = 0;
+
+function readFirstExistingFile(paths) {
+    for (const p of paths) {
+        try {
+            if (fs.existsSync(p)) return fs.readFileSync(p, 'utf8');
+        } catch (e) {}
+    }
+    return null;
+}
+
+function readCpuTimesSample() {
+    const procStat = readFirstExistingFile(['/host/proc/stat', '/proc/stat']);
+    if (procStat) {
+        const firstLine = procStat.split('\n').find(l => l.startsWith('cpu '));
+        if (firstLine) {
+            const nums = firstLine.trim().split(/\s+/).slice(1).map(n => parseInt(n, 10) || 0);
+            if (nums.length >= 4) {
+                const idle = (nums[3] || 0) + (nums[4] || 0);
+                const total = nums.reduce((a, b) => a + b, 0);
+                return { idle, total };
+            }
+        }
+    }
+    const cpus = os.cpus() || [];
+    let idle = 0;
+    let total = 0;
+    cpus.forEach(c => {
+        const t = c.times;
+        idle += t.idle;
+        total += t.user + t.nice + t.sys + t.idle + t.irq;
+    });
+    return { idle, total };
+}
+
+function sampleHostCpuPercent() {
+    const cur = readCpuTimesSample();
+    if (prevHostCpuSnap) {
+        const totalDiff = cur.total - prevHostCpuSnap.total;
+        const idleDiff = cur.idle - prevHostCpuSnap.idle;
+        if (totalDiff > 0) {
+            const pct = ((totalDiff - idleDiff) / totalDiff) * 100;
+            lastHostCpuPercent = Math.max(0, Math.min(100, Number(pct.toFixed(1))));
+        }
+    }
+    prevHostCpuSnap = cur;
+    return lastHostCpuPercent;
+}
+
+prevHostCpuSnap = readCpuTimesSample();
+setTimeout(sampleHostCpuPercent, 450);
+setInterval(sampleHostCpuPercent, 2500);
+
+function getHostOsRelease() {
+    const raw = readFirstExistingFile([
+        '/host/etc/os-release',
+        '/host/fs/etc/os-release',
+        '/host/fs/usr/lib/os-release',
+        '/etc/os-release',
+        '/usr/lib/os-release'
+    ]);
+    let prettyName = `${os.type()} ${os.release()}`;
+    let versionId = '';
+    if (raw) {
+        const prettyMatch = raw.match(/^PRETTY_NAME=["']?([^"'\n]+)["']?/m);
+        const verMatch = raw.match(/^VERSION_ID=["']?([^"'\n]+)["']?/m);
+        if (prettyMatch) prettyName = prettyMatch[1].trim();
+        if (verMatch) versionId = verMatch[1].trim();
+    }
+    const hostNameRaw = readFirstExistingFile(['/host/etc/hostname', '/host/fs/etc/hostname']);
+    const hostname = (hostNameRaw ? hostNameRaw.trim() : '') || os.hostname();
+    const uptimeRaw = readFirstExistingFile(['/host/proc/uptime', '/proc/uptime']);
+    const hostUptimeSec = uptimeRaw ? (parseFloat(uptimeRaw.trim().split(/\s+/)[0]) || os.uptime()) : os.uptime();
+    const loadRaw = readFirstExistingFile(['/host/proc/loadavg', '/proc/loadavg']);
+    const loadAvg = loadRaw
+        ? loadRaw.trim().split(/\s+/).slice(0, 3).map(v => Number(parseFloat(v).toFixed(2)) || 0)
+        : os.loadavg().map(v => Number(v.toFixed(2)));
+    return {
+        prettyName,
+        versionId,
+        hostname,
+        kernel: os.release(),
+        arch: os.arch(),
+        uptimeSec: Math.floor(hostUptimeSec),
+        uptimeFormatted: formatDurationReadable(hostUptimeSec * 1000),
+        loadAvg
+    };
+}
+
+function getHostMemoryStats() {
+    const memRaw = readFirstExistingFile(['/host/proc/meminfo', '/proc/meminfo']);
+    if (memRaw) {
+        const totalMatch = memRaw.match(/^MemTotal:\s+(\d+)\s+kB/m);
+        const availMatch = memRaw.match(/^MemAvailable:\s+(\d+)\s+kB/m);
+        const freeMatch = memRaw.match(/^MemFree:\s+(\d+)\s+kB/m);
+        const buffersMatch = memRaw.match(/^Buffers:\s+(\d+)\s+kB/m);
+        const cachedMatch = memRaw.match(/^Cached:\s+(\d+)\s+kB/m);
+        if (totalMatch) {
+            const totalBytes = parseInt(totalMatch[1], 10) * 1024;
+            let availableBytes = 0;
+            if (availMatch) {
+                availableBytes = parseInt(availMatch[1], 10) * 1024;
+            } else {
+                const freeKb = freeMatch ? parseInt(freeMatch[1], 10) : 0;
+                const bufKb = buffersMatch ? parseInt(buffersMatch[1], 10) : 0;
+                const cacheKb = cachedMatch ? parseInt(cachedMatch[1], 10) : 0;
+                availableBytes = (freeKb + bufKb + cacheKb) * 1024;
+            }
+            const usedBytes = Math.max(0, totalBytes - availableBytes);
+            const usedPercent = totalBytes > 0 ? Number(((usedBytes / totalBytes) * 100).toFixed(1)) : 0;
+            return { totalBytes, usedBytes, availableBytes, usedPercent };
+        }
+    }
+    const totalBytes = os.totalmem();
+    const availableBytes = os.freemem();
+    const usedBytes = Math.max(0, totalBytes - availableBytes);
+    const usedPercent = totalBytes > 0 ? Number(((usedBytes / totalBytes) * 100).toFixed(1)) : 0;
+    return { totalBytes, usedBytes, availableBytes, usedPercent };
+}
+
+function getHostDiskStats() {
+    const targetMount = fs.existsSync('/host/fs') ? '/host/fs' : '/';
+    if (typeof fs.statfsSync === 'function') {
+        try {
+            const st = fs.statfsSync(targetMount);
+            const bsize = Number(st.bsize || st.frsize || 4096);
+            const totalBytes = Number(st.blocks) * bsize;
+            const freeBytes = Number(st.bavail !== undefined ? st.bavail : st.bfree) * bsize;
+            const usedBytes = Math.max(0, totalBytes - freeBytes);
+            const usedPercent = totalBytes > 0 ? Number(((usedBytes / totalBytes) * 100).toFixed(1)) : 0;
+            return Promise.resolve({
+                mountPoint: targetMount === '/host/fs' ? '/ (Host Debian)' : '/',
+                totalBytes,
+                usedBytes,
+                freeBytes,
+                usedPercent
+            });
+        } catch (e) {}
+    }
+    return new Promise((resolve) => {
+        execFile('df', ['-kP', targetMount], { timeout: 2000 }, (err, stdout) => {
+            if (err || !stdout) {
+                return resolve({ mountPoint: '/', totalBytes: 0, usedBytes: 0, freeBytes: 0, usedPercent: 0 });
+            }
+            const lines = stdout.trim().split('\n');
+            const dataLine = lines[lines.length - 1] || '';
+            const cols = dataLine.trim().split(/\s+/);
+            const totalBytes = (parseInt(cols[1], 10) || 0) * 1024;
+            const usedBytes = (parseInt(cols[2], 10) || 0) * 1024;
+            const freeBytes = (parseInt(cols[3], 10) || 0) * 1024;
+            const usedPercent = totalBytes > 0 ? Number(((usedBytes / totalBytes) * 100).toFixed(1)) : 0;
+            resolve({
+                mountPoint: targetMount === '/host/fs' ? '/ (Host Debian)' : '/',
+                totalBytes,
+                usedBytes,
+                freeBytes,
+                usedPercent
+            });
+        });
+    });
+}
+
+function dockerSocketRequest(apiPath, timeoutMs = 1500) {
+    return new Promise((resolve, reject) => {
+        if (!fs.existsSync('/var/run/docker.sock')) {
+            return reject(new Error('NO_DOCKER_SOCKET'));
+        }
+        const req = http.request({ socketPath: '/var/run/docker.sock', path: apiPath, method: 'GET', timeout: timeoutMs }, (res) => {
+            const chunks = [];
+            res.on('data', c => chunks.push(c));
+            res.on('end', () => {
+                const raw = Buffer.concat(chunks).toString('utf8');
+                if (res.statusCode >= 400) return reject(new Error(`Docker API ${res.statusCode}`));
+                try { resolve(JSON.parse(raw)); } catch (e) { reject(e); }
+            });
+        });
+        req.on('timeout', () => { req.destroy(); reject(new Error('DOCKER_TIMEOUT')); });
+        req.on('error', reject);
+        req.end();
+    });
+}
+
+function formatDockerPorts(portsArr) {
+    if (!Array.isArray(portsArr) || portsArr.length === 0) return '-';
+    const unique = new Set();
+    portsArr.forEach(p => {
+        if (p.PublicPort && p.PrivatePort) {
+            unique.add(`${p.PublicPort}->${p.PrivatePort}/${p.Type || 'tcp'}`);
+        } else if (p.PrivatePort) {
+            unique.add(`${p.PrivatePort}/${p.Type || 'tcp'}`);
+        }
+    });
+    return unique.size > 0 ? Array.from(unique).slice(0, 3).join(', ') : '-';
+}
+
+async function getDockerTelemetry() {
+    try {
+        const [ver, info, containersRaw] = await Promise.all([
+            dockerSocketRequest('/version'),
+            dockerSocketRequest('/info').catch(() => null),
+            dockerSocketRequest('/containers/json?all=1')
+        ]);
+        const containers = (Array.isArray(containersRaw) ? containersRaw : []).map(c => {
+            const rawName = Array.isArray(c.Names) && c.Names[0] ? c.Names[0].replace(/^\//, '') : (c.Id || '').slice(0, 12);
+            return {
+                id: (c.Id || '').slice(0, 12),
+                name: rawName,
+                image: c.Image || '-',
+                state: String(c.State || 'unknown').toLowerCase(),
+                status: c.Status || '-',
+                ports: formatDockerPorts(c.Ports),
+                created: c.Created ? new Date(c.Created * 1000).toISOString() : null
+            };
+        }).sort((a, b) => {
+            if ((a.state === 'running') !== (b.state === 'running')) return a.state === 'running' ? -1 : 1;
+            return a.name.localeCompare(b.name);
+        });
+
+        const runningCount = containers.filter(c => c.state === 'running').length;
+        return {
+            available: true,
+            source: 'docker.sock',
+            version: ver.Version || (info && info.ServerVersion) || 'Unknown',
+            apiVersion: ver.ApiVersion || '-',
+            hostOsFromDocker: info && info.OperatingSystem ? info.OperatingSystem : null,
+            hostKernelFromDocker: info && info.KernelVersion ? info.KernelVersion : null,
+            hostNameFromDocker: info && info.Name ? info.Name : null,
+            hostCpusFromDocker: info && info.NCPU ? info.NCPU : null,
+            hostMemFromDocker: info && info.MemTotal ? info.MemTotal : null,
+            runningCount,
+            stoppedCount: containers.length - runningCount,
+            totalCount: containers.length,
+            containers
+        };
+    } catch (sockErr) {
+        return new Promise((resolve) => {
+            execFile('docker', ['version', '--format', '{{.Server.Version}}|{{.Server.APIVersion}}'], { timeout: 1500 }, (vErr, vOut) => {
+                if (vErr || !vOut) {
+                    return resolve({
+                        available: false,
+                        reason: 'Docker socket (/var/run/docker.sock) belum terpasang pada lingkungan ini.',
+                        version: null,
+                        apiVersion: null,
+                        runningCount: 0,
+                        stoppedCount: 0,
+                        totalCount: 0,
+                        containers: []
+                    });
+                }
+                const [verStr, apiStr] = vOut.trim().split('|');
+                execFile('docker', ['ps', '-a', '--format', '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}'], { timeout: 2000 }, (pErr, pOut) => {
+                    const containers = !pErr && pOut
+                        ? pOut.trim().split('\n').filter(Boolean).map(line => {
+                            const [id, name, image, state, status, ports] = line.split('\t');
+                            return { id, name, image, state: (state || '').toLowerCase(), status: status || '-', ports: ports || '-' };
+                        })
+                        : [];
+                    const runningCount = containers.filter(c => c.state === 'running').length;
+                    resolve({
+                        available: true,
+                        source: 'docker-cli',
+                        version: verStr || 'Unknown',
+                        apiVersion: apiStr || '-',
+                        runningCount,
+                        stoppedCount: containers.length - runningCount,
+                        totalCount: containers.length,
+                        containers
+                    });
+                });
+            });
+        });
+    }
+}
+
+app.post('/api/system/host', async (req, res) => {
+    const { token } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+    try {
+        const cpuPercent = sampleHostCpuPercent();
+        const osInfo = getHostOsRelease();
+        const memory = getHostMemoryStats();
+        const [disk, docker] = await Promise.all([getHostDiskStats(), getDockerTelemetry()]);
+        const cpus = os.cpus() || [];
+
+        if (docker.available && docker.hostOsFromDocker && !fs.existsSync('/host/etc/os-release') && !fs.existsSync('/host/fs/etc/os-release')) {
+            osInfo.prettyName = docker.hostOsFromDocker;
+        }
+        if (docker.available && docker.hostKernelFromDocker) {
+            osInfo.kernel = docker.hostKernelFromDocker;
+        }
+        if (docker.available && docker.hostNameFromDocker && !fs.existsSync('/host/etc/hostname')) {
+            osInfo.hostname = docker.hostNameFromDocker;
+        }
+
+        res.json({
+            success: true,
+            timestamp: new Date().toISOString(),
+            os: osInfo,
+            cpu: {
+                percent: cpuPercent,
+                cores: (docker.available && docker.hostCpusFromDocker) ? docker.hostCpusFromDocker : (cpus.length || 1),
+                model: cpus[0] ? cpus[0].model.trim() : 'Linux CPU',
+                loadAvg: osInfo.loadAvg
+            },
+            memory,
+            disk,
+            docker
+        });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
 });
 
 app.post('/api/data/monitor', (req, res) => {
