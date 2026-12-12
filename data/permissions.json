@@ -40,36 +40,6 @@
     "status": "approved"
   },
   {
-    "id": "74e85b3cffe3487c",
-    "createdBy": "Rozy",
-    "name": "E4:AA:E4:16:2C:DB",
-    "password": "E4:AA:E4:16:2C:DB",
-    "profile": "PPP",
-    "comment": "@Rozi_071 | Rozy",
-    "createdAt": "2026-06-24T10:00:09.272Z",
-    "status": "approved"
-  },
-  {
-    "id": "91c7c1b558bbddcf",
-    "createdBy": "Rozy",
-    "name": "88:D5:0C:24:6D:37",
-    "password": "88:D5:0C:24:6D:37",
-    "profile": "PPP",
-    "comment": "@Rozi_071 | Bapakz",
-    "createdAt": "2026-06-24T10:00:24.144Z",
-    "status": "approved"
-  },
-  {
-    "id": "0a09b992eafba812",
-    "createdBy": "Rozy",
-    "name": "38:8A:BE:08:84:4B",
-    "password": "38:8A:BE:08:84:4B",
-    "profile": "PPP",
-    "comment": "@Rozi_071 | Mbakz",
-    "createdAt": "2026-06-24T12:48:41.135Z",
-    "status": "approved"
-  },
-  {
     "id": "397513bf439e59d8",
     "createdBy": "Heru",
     "name": "04:C8:07:95:96:BC",
@@ -90,16 +60,6 @@
     "createdAt": "2026-06-25T06:57:28.223Z",
     "status": "approved",
     "statusLock": "active"
-  },
-  {
-    "id": "157dff33abfbafb5",
-    "createdBy": "Rozy",
-    "name": "8C:AA:CE:39:0A:12",
-    "password": "8C:AA:CE:39:0A:12",
-    "profile": "PPP",
-    "comment": "@Rozi_071 | Masz",
-    "createdAt": "2026-06-25T08:55:32.078Z",
-    "status": "approved"
   },
   {
     "id": "83bb5703e6e1e390",
@@ -143,17 +103,6 @@
     "status": "approved"
   },
   {
-    "id": "0d0231a62fe3f8b5",
-    "createdBy": "Rozy",
-    "name": "Mak",
-    "password": "Mak",
-    "profile": "PPP",
-    "comment": "@Rozi_071 | Mak e Rozy",
-    "statusLock": "active",
-    "createdAt": "2026-07-09T08:57:34.000Z",
-    "status": "approved"
-  },
-  {
     "id": "dc7724ab71f5b2e4",
     "createdBy": "Pentin",
     "name": "Pentin N9",
@@ -162,17 +111,6 @@
     "comment": "Family Account Pentin | Redmi Note 9",
     "statusLock": "active",
     "createdAt": "2026-07-09T18:17:48.000Z",
-    "status": "approved"
-  },
-  {
-    "id": "c7fd60ccecad1eef",
-    "createdBy": "Pentin",
-    "name": "Pentin SMA20",
-    "password": "TheWorldInYourHand",
-    "profile": "Family",
-    "comment": "Family Account Pentin | Samsung A20",
-    "statusLock": "active",
-    "createdAt": "2026-07-09T18:18:37.000Z",
     "status": "approved"
   },
   {
@@ -209,25 +147,102 @@
     "status": "approved"
   },
   {
-    "id": "fafeb5f8abdb4944",
-    "createdBy": "2",
-    "name": "P",
-    "password": "P",
+    "id": "42af9d6d9148ce8a",
+    "createdBy": "Rozy",
+    "name": "Mak",
+    "password": "Mak",
     "profile": "PPP",
-    "comment": "IOT | Tts",
+    "comment": "Rozy | Mak e Rozy",
     "statusLock": "active",
-    "createdAt": "2026-07-13T23:29:31.000Z",
+    "createdAt": "2026-07-14T12:38:37.000Z",
     "status": "approved"
   },
   {
-    "id": "f45b2fb25597f6b4",
-    "createdBy": "2",
-    "name": "U",
-    "password": "U",
+    "id": "21a6f68406bef70e",
+    "createdBy": "Rozy",
+    "name": "8C:AA:CE:39:0A:12",
+    "password": "8C:AA:CE:39:0A:12",
     "profile": "PPP",
-    "comment": "IOT | Hhh",
+    "comment": "Rozy | Masz",
     "statusLock": "active",
-    "createdAt": "2026-07-13T23:29:46.000Z",
+    "createdAt": "2026-07-14T12:39:32.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "f309889c04338b9d",
+    "createdBy": "Rozy",
+    "name": "E4:AA:E4:16:2C:DB",
+    "password": "E4:AA:E4:16:2C:DB",
+    "profile": "PPP",
+    "comment": "Rozy | Rozy",
+    "statusLock": "active",
+    "createdAt": "2026-07-14T12:39:50.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "a0ad5956c79b6941",
+    "createdBy": "Rozy",
+    "name": "38:8A:BE:08:84:4B",
+    "password": "38:8A:BE:08:84:4B",
+    "profile": "PPP",
+    "comment": "Rozy | Mbakz",
+    "statusLock": "active",
+    "createdAt": "2026-07-14T12:40:21.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "9045e5cd19066a67",
+    "createdBy": "Rozy",
+    "name": "88:D5:0C:24:6D:37",
+    "password": "88:D5:0C:24:6D:37",
+    "profile": "PPP",
+    "comment": "Rozy | Bapakz",
+    "statusLock": "active",
+    "createdAt": "2026-07-14T12:40:48.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "35fd16bed0138e73",
+    "createdBy": "Heru",
+    "name": "B8:DE:5E:EF:3C:E5",
+    "password": "B8:DE:5E:EF:3C:E5",
+    "profile": "Family",
+    "comment": "Family Account | Heru Watsh",
+    "statusLock": "active",
+    "createdAt": "2026-07-17T05:51:21.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "12a55dd084dadd38",
+    "createdBy": "IOT",
+    "name": "8C:E9:B4:31:00:12",
+    "password": "8C:E9:B4:31:00:12",
+    "profile": "IOT",
+    "comment": "IOT | CCTV Depan Duhua",
+    "statusLock": "active",
+    "createdAt": "2026-08-31T10:06:23.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "dbec4d0da584d148",
+    "createdBy": "Heru",
+    "name": "B8:EE:65:A5:E1:6C",
+    "password": "B8:EE:65:A5:E1:6C",
+    "profile": "Family",
+    "comment": "Family Account | LAPTOP",
+    "statusLock": "active",
+    "createdAt": "2026-09-22T05:07:32.000Z",
+    "status": "approved"
+  },
+  {
+    "id": "a7c6cc8aad300a45",
+    "createdBy": "Rozy",
+    "name": "2C:B4:71:45:90:2F",
+    "password": "2C:B4:71:45:90:2F",
+    "profile": "PPP",
+    "comment": "Rozy | SmartIRr",
+    "statusLock": "active",
+    "createdAt": "2026-11-09T15:19:09.000Z",
     "status": "approved"
   }
 ]

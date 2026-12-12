@@ -9,7 +9,11 @@ const PORT = 3003;
 const LARAVEL_API_BASE = "http://172.17.0.1:8000/api"; 
 const EXTERNAL_API_KEY = "HesyaSecretAPIKey2026_MajuBersama"; 
 
-app.use(cors());
+app.use(cors({
+    origin: '*',
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+}));
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -49,6 +53,22 @@ macHistory = loadJSONFileSync(MAC_HISTORY_FILE, {});
 
 if (!accounts.adminAuth) {
     accounts.adminAuth = { username: "admin", password: "AdminRahasia123" };
+}
+
+// Inisialisasi akun customer 'trial' bawaan
+if (!accounts.customers["trial"]) {
+    accounts.customers["trial"] = {
+        password: "12",
+        email: "trial@hesya.local",
+        allowedUsers: ["TrialUser"],
+        expiredDate: "Unlimited",
+        allowedProfiles: ["Limited"],
+        maxUserLimit: 3,
+        hargaPerBulan: 0,
+        waktuTungguNilai: "60",
+        waktuTungguSatuan: "menit"
+    };
+    fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2));
 }
 
 const saveAccounts = () => fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2));
@@ -127,7 +147,6 @@ setInterval(async () => {
     if (task.action === 'kick' || task.action === 'kick_then_delete') {
         let laravelKickRes = "No Active Session";
         try {
-            // 🔥 FIX: URL disamakan ke rute asli Laravel Anda yaitu '/kick-active'
             const resKick = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/kick-active`, { 
                 method: 'POST', 
                 headers: { 'Content-Type': 'application/json' }, 
@@ -227,7 +246,96 @@ setInterval(async () => {
     setTimeout(() => { isProcessingQueue = false; }, 1000);
 }, 200);
 
-// ================= CRON TRIGGER =================
+// ================= ENDPOINT AUTOMATIC TRIAL (USERNAME ACAK & KOMENTAR SESUAI ADMIN) =================
+app.post('/api/hotspot/trial-auto', async (req, res) => {
+    const { mac } = req.body;
+    const trialOwner = "trial";
+
+    const ownerAccount = accounts.customers[trialOwner];
+    if (!ownerAccount) {
+        return res.status(404).json({ success: false, message: 'Akun Hesya trial belum terkonfigurasi!' });
+    }
+
+    // 1. Ambil jatah limit maksimal dari admin
+    const maxLimit = parseInt(ownerAccount.maxUserLimit) || 10;
+
+    // 2. Hitung jumlah user trial yang sudah ada
+    const existingPerm = permissions.filter(p => p.createdBy === trialOwner);
+    const existingPend = pendingVouchers.filter(pv => pv.createdBy === trialOwner);
+    const totalTrialExist = existingPerm.length + existingPend.length;
+
+    if (totalTrialExist >= maxLimit) {
+        return res.status(400).json({ 
+            success: false, 
+            message: `Kuota trial perangkat sudah penuh (Maksimal ${maxLimit} perangkat)!` 
+        });
+    }
+
+    // 3. Ambil penanda utama yang diatur Admin di backend (default: TrialUser)
+    let penandaAdmin = "TrialUser";
+    if (ownerAccount.allowedUsers && ownerAccount.allowedUsers.length > 0) {
+        penandaAdmin = ownerAccount.allowedUsers[0]; 
+    }
+
+    // 4. GENERATE USERNAME ACAK SUPAYA TIDAK BENTROK DI MIKROTIK
+    // Contoh Hasil: trial-a8f2k9, trial-7x9p2m
+    const randomSuffix = crypto.randomBytes(3).toString('hex'); 
+    const generatedUsername = `trial-${randomSuffix}`;
+    
+    const randomPassword = Math.floor(100000 + Math.random() * 900000).toString(); 
+    const profileName = (ownerAccount.allowedProfiles && ownerAccount.allowedProfiles.length > 0) 
+        ? ownerAccount.allowedProfiles[0] 
+        : "Limited";
+    
+    // Format Komentar Tetap Rapi Sesuai Aturan Admin: Penanda | Devices X
+    const nextIndex = totalTrialExist + 1;
+    const commentLabel = `${penandaAdmin} | Devices ${nextIndex}`;
+
+    const newTrialVoucher = {
+        id: crypto.randomBytes(8).toString('hex'),
+        createdBy: trialOwner,
+        name: generatedUsername,
+        password: randomPassword,
+        profile: profileName,
+        comment: commentLabel,
+        status: 'pending', 
+        statusLock: 'active',
+        macAddress: mac || '',
+        createdAt: dapatkanWaktuWIB().toISOString()
+    };
+
+    // Kirim perintah insert ke RouterOS via executionQueue
+    executionQueue.push({
+        action: 'insert',
+        name: generatedUsername,
+        password: randomPassword,
+        profile: profileName,
+        comment: commentLabel
+    });
+
+    // Simpan ke pendingVouchers (Temporary List)
+    pendingVouchers.push(newTrialVoucher);
+    savePendingVouchers();
+
+    writeSystemLog("HOTSPOT-TRIAL", "AUTO-CREATE-TRIAL-TEMPORARY", {
+        username: generatedUsername,
+        password: randomPassword,
+        profile: profileName,
+        comment: commentLabel,
+        limit_maksimal: maxLimit,
+        client_mac: mac || 'N/A'
+    });
+
+    return res.json({
+        success: true,
+        username: generatedUsername,
+        password: randomPassword,
+        profile: profileName,
+        comment: commentLabel
+    });
+});
+
+// ================= CRON TRIGGER (AUTOMATIC CLEANUP 60 MENIT) =================
 app.get('/api/cron/debian-trigger', (req, res) => {
     const sekarangWIB = dapatkanWaktuWIB();
     let totalExpiredCustomer = 0; let totalPendingTimeout = 0;
@@ -371,13 +479,13 @@ app.post('/api/admin/approve-voucher', (req, res) => {
     }
 });
 
-// ================= TELEMETRY LAYER DENGAN BOT TELEGRAM TRIGGER =================
+// ================= TELEMETRY LAYER =================
 app.post('/api/mikrotik/login', (req, res) => {
     const { username, ip, mac, device, comment, used, sisa, used_bytes } = req.body; if (!mac || !username) return res.status(400).send('Bad Request');
     const cleanMac = mac.toUpperCase().replace(/:/g, ''); macHistory[cleanMac] = { mac, username, device_name: device || 'Unknown Device', last_login: dapatkanWaktuWIB().toISOString() }; saveMacHistory();
-    const key = `${username}_${mac.replace(/:/g, '')}`; const sekarangIso = dapatkanWaktuWIB().toISOString(); let kalkulasiBytes = used_bytes !== undefined ? parseInt(used_bytes) : parseTrafficStringToBytes(used);
-    db.devices[key] = { key, mac, username, ip: ip || '-', device_name: device || 'Unknown', identity: comment || "Hotspot", used_bytes: kalkulasiBytes, used: used || '0 MB', sisa_kuota: sisa || 'Unlimited', status: 'online', last_activity: sekarangIso, history: db.devices[key] ? db.devices[key].history : [] };
-    if (db.devices[key].history.length === 0 || db.devices[key].history[db.devices[key].history.length - 1].logout_time !== null) { db.devices[key].history.push({ login_time: sekarangIso, logout_time: null, ip: ip || '-' }); } queueSaveDb(); 
+    const key = `${username}_${mac.replace(/:/g, '')}`; const aerospaceIso = dapatkanWaktuWIB().toISOString(); let kalkulasiBytes = used_bytes !== undefined ? parseInt(used_bytes) : parseTrafficStringToBytes(used);
+    db.devices[key] = { key, mac, username, ip: ip || '-', device_name: device || 'Unknown', identity: comment || "Hotspot", used_bytes: kalkulasiBytes, used: used || '0 MB', sisa_kuota: sisa || 'Unlimited', status: 'online', last_activity: aerospaceIso, history: db.devices[key] ? db.devices[key].history : [] };
+    if (db.devices[key].history.length === 0 || db.devices[key].history[db.devices[key].history.length - 1].logout_time !== null) { db.devices[key].history.push({ login_time: aerospaceIso, logout_time: null, ip: ip || '-' }); } queueSaveDb(); 
     
     writeSystemLog("MIKROTIK-TELEMETRY", "GAWAI-LOGIN-HOTSPOT", {
         username: username,
@@ -388,6 +496,7 @@ app.post('/api/mikrotik/login', (req, res) => {
     });
     res.send('OK');
 });
+
 app.post('/api/mikrotik/logout', (req, res) => {
     const { username, mac, used_bytes } = req.body; let targetKey = mac ? `${username}_${mac.replace(/:/g, '')}` : null;
     if (targetKey && db.devices[targetKey]) { 
@@ -474,6 +583,17 @@ app.post('/api/admin/delete-user', (req, res) => {
         return res.json({ success: false, message: 'Gagal! Data customer tidak ditemukan di database.' });
     }
     const dataCustomerLama = accounts.customers[username];
+
+    const voucherMilikCustomer = permissions.filter(p => p.createdBy === username);
+    const voucherPendingMilikCustomer = pendingVouchers.filter(pv => pv.createdBy === username);
+
+    voucherMilikCustomer.forEach(vch => {
+        executionQueue.push({ action: 'kick_then_delete', name: vch.name, reason: 'CUSTOMER-ACCOUNT-DELETED', owner: username });
+    });
+    voucherPendingMilikCustomer.forEach(vch => {
+        executionQueue.push({ action: 'delete_only', name: vch.name, reason: 'CUSTOMER-ACCOUNT-DELETED', owner: username });
+    });
+
     delete accounts.customers[username];
     saveAccounts();
 
@@ -482,16 +602,23 @@ app.post('/api/admin/delete-user', (req, res) => {
     savePermissions();
     savePendingVouchers();
 
-    writeSystemLog("ADMIN-MANAGE-CUSTOMER", "CUSTOMER-DELETED-PERMANENT", {
+    writeSystemLog("ADMIN-MANAGE-CUSTOMER", "CUSTOMER-DELETED-CASCADE-MIKROTIK", {
         customer_yang_dihapus: username,
-        email_terakhir: dataCustomerLama.email || '-',
-        penanda_komen_lama: dataCustomerLama.allowedUsers || []
+        email: dataCustomerLama.email || '-',
+        jumlah_voucher_ikut_dibersihkan: voucherMilikCustomer.length + voucherPendingMilikCustomer.length,
+        daftar_nama_voucher: [
+            ...voucherMilikCustomer.map(v => v.name),
+            ...voucherPendingMilikCustomer.map(vp => pv.name)
+        ]
     });
 
-    res.json({ success: true, message: `Sukses menghapus customer "${username}" beserta seluruh jatah datanya!` });
+    res.json({ 
+        success: true, 
+        message: `Sukses menghapus customer "${username}"! Seluruh ${voucherMilikCustomer.length} gawai/voucher miliknya telah dimasukkan ke antrean hapus massal MikroTik.` 
+    });
 });
 
-// ================= ENDPOINT KICK DINAMIS (WEB & TELEGRAM) =================
+// ================= ENDPOINT KICK DINAMIS =================
 app.post('/api/admin/kick-single-device', (req, res) => { 
     const { token, key } = req.body; 
     const targetDevice = db.devices[key]; 
