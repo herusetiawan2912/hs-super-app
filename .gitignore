@@ -3,3 +3,4 @@ node_modules/
 .data_backup_tmp/
 data/.backups/
 data/api_debug.log
+data/
