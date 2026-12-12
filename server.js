@@ -205,17 +205,35 @@ function parseSpeedToBps(rawSpeed) {
     return num;
 }
 
+function formatDurationReadable(totalMs) {
+    if (!totalMs || totalMs <= 0 || isNaN(totalMs)) return "0 Mnt";
+    const totalMenit = Math.floor(totalMs / 60000);
+    const menit = totalMenit % 60;
+    const totalJam = Math.floor(totalMenit / 60);
+    const jam = totalJam % 24;
+    const totalHari = Math.floor(totalJam / 24);
+    const tahun = Math.floor(totalHari / 365);
+    const sisaHariTahun = totalHari % 365;
+    const bulan = Math.floor(sisaHariTahun / 30);
+    const hari = sisaHariTahun % 30;
+
+    const parts = [];
+    if (tahun > 0) parts.push(`${tahun} Thn`);
+    if (bulan > 0) parts.push(`${bulan} Bln`);
+    if (hari > 0) parts.push(`${hari} Hr`);
+    if (jam > 0) parts.push(`${jam} Jam`);
+    if (menit > 0 || parts.length === 0) parts.push(`${menit} Mnt`);
+    return parts.join(' ');
+}
+
 function hitungTotalUptime(history, status) {
     let totalMs = 0; const sekarang = dapatkanWaktuWIB();
-    if (!history || !Array.isArray(history)) return "0m";
+    if (!history || !Array.isArray(history)) return "0 Mnt";
     history.forEach(session => {
         if (session.login_time && session.logout_time) totalMs += (new Date(session.logout_time) - new Date(session.login_time));
         else if (session.login_time && !session.logout_time && status === 'online') totalMs += (sekarang - new Date(session.login_time));
     });
-    if (totalMs <= 0 || isNaN(totalMs)) return "0m";
-    const totalMenit = Math.floor(totalMs / 60000);
-    if (totalMenit < 60) return `${totalMenit}m`;
-    return `${Math.floor(totalMenit / 60)}j ${totalMenit % 60}m`;
+    return formatDurationReadable(totalMs);
 }
 
 function cekApakahCustomerExpired(username) {
@@ -650,6 +668,19 @@ app.post('/api/mikrotik/logout', (req, res) => {
         });
     } 
     res.send('OK');
+});
+
+const SPEEDTEST_PAYLOAD = Buffer.alloc(8 * 1024 * 1024, 0x5A);
+app.get('/api/network/speedtest', (req, res) => {
+    const reqBytes = parseInt(req.query.bytes, 10) || (2 * 1024 * 1024);
+    const bytes = Math.min(SPEEDTEST_PAYLOAD.length, Math.max(128 * 1024, reqBytes));
+    res.set({
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(bytes),
+        'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+        'Pragma': 'no-cache'
+    });
+    res.send(SPEEDTEST_PAYLOAD.subarray(0, bytes));
 });
 
 app.post('/api/data/monitor', (req, res) => {

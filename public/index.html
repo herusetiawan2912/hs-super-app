@@ -20,6 +20,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     fontFamily: {
@@ -28,7 +29,11 @@
                     }
                 }
             }
-        }
+        };
+        (function() {
+            const savedTheme = localStorage.getItem('hs_theme_mode');
+            if (savedTheme === 'dark') document.documentElement.classList.add('dark');
+        })();
     </script>
     <style>
         :root {
@@ -52,6 +57,17 @@
                 radial-gradient(at 16% 86%, rgba(226, 232, 240, 0.8) 0px, transparent 52%);
             background-attachment: fixed;
             -webkit-font-smoothing: antialiased;
+            transition: background-color 220ms ease, color 220ms ease;
+        }
+
+        html.dark body {
+            color: #F8FAFC;
+            background-color: #070B14;
+            background-image:
+                radial-gradient(at 12% 10%, rgba(37, 99, 235, 0.24) 0px, transparent 48%),
+                radial-gradient(at 88% 8%, rgba(99, 102, 241, 0.20) 0px, transparent 46%),
+                radial-gradient(at 78% 85%, rgba(16, 185, 129, 0.14) 0px, transparent 50%),
+                radial-gradient(at 14% 86%, rgba(15, 23, 42, 0.9) 0px, transparent 52%);
         }
 
         .liquid-glass {
@@ -62,12 +78,24 @@
             box-shadow: var(--glass-shadow);
         }
 
+        html.dark .liquid-glass {
+            background: rgba(15, 23, 42, 0.60);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 12px 36px -10px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        }
+
         .liquid-glass-strong {
             background: var(--glass-bg-strong);
             backdrop-filter: blur(28px) saturate(190%);
             -webkit-backdrop-filter: blur(28px) saturate(190%);
             border: 1px solid rgba(255, 255, 255, 0.92);
             box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 1);
+        }
+
+        html.dark .liquid-glass-strong {
+            background: rgba(15, 23, 42, 0.84);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.18);
         }
 
         .liquid-glass-card {
@@ -79,9 +107,71 @@
             transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
         }
 
+        html.dark .liquid-glass-card {
+            background: linear-gradient(155deg, rgba(30, 41, 59, 0.72) 0%, rgba(15, 23, 42, 0.54) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            box-shadow: 0 10px 32px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        }
+
         .liquid-glass-card:hover {
             transform: translateY(-2px);
             box-shadow: var(--glass-shadow-hover);
+        }
+
+        html.dark .liquid-glass-card:hover {
+            box-shadow: 0 18px 42px -12px rgba(59, 130, 246, 0.25), 0 4px 14px -2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        }
+
+        /* Animasi kilauan cahaya untuk perangkat yang ONLINE */
+        @keyframes online-light-sweep {
+            0% { transform: translateX(-145%) skewX(-22deg); opacity: 0; }
+            14% { opacity: 1; }
+            55% { transform: translateX(255%) skewX(-22deg); opacity: 0.9; }
+            100% { transform: translateX(255%) skewX(-22deg); opacity: 0; }
+        }
+
+        @keyframes online-aura-glow {
+            0%, 100% {
+                box-shadow: 0 10px 32px -10px rgba(16, 185, 129, 0.22), 0 0 0 1px rgba(16, 185, 129, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+            }
+            50% {
+                box-shadow: 0 14px 38px -8px rgba(16, 185, 129, 0.42), 0 0 20px rgba(52, 211, 153, 0.24), 0 0 0 1px rgba(16, 185, 129, 0.58), inset 0 1px 0 rgba(255, 255, 255, 1);
+            }
+        }
+
+        @keyframes online-aura-glow-dark {
+            0%, 100% {
+                box-shadow: 0 12px 32px -10px rgba(16, 185, 129, 0.24), 0 0 0 1px rgba(52, 211, 153, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+            }
+            50% {
+                box-shadow: 0 16px 40px -8px rgba(16, 185, 129, 0.48), 0 0 22px rgba(52, 211, 153, 0.26), 0 0 0 1px rgba(52, 211, 153, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+            }
+        }
+
+        .online-glass-shimmer {
+            position: relative;
+            overflow: hidden;
+            animation: online-aura-glow 3.4s ease-in-out infinite;
+        }
+
+        .online-glass-shimmer::after {
+            content: '';
+            position: absolute;
+            top: -15%;
+            left: 0;
+            width: 48%;
+            height: 130%;
+            pointer-events: none;
+            background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.12) 28%, rgba(255, 255, 255, 0.68) 50%, rgba(167, 243, 208, 0.38) 64%, transparent 100%);
+            animation: online-light-sweep 4.2s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+        }
+
+        html.dark .online-glass-shimmer {
+            animation: online-aura-glow-dark 3.4s ease-in-out infinite;
+        }
+
+        html.dark .online-glass-shimmer::after {
+            background: linear-gradient(105deg, transparent 0%, rgba(52, 211, 153, 0.06) 28%, rgba(255, 255, 255, 0.22) 50%, rgba(52, 211, 153, 0.26) 64%, transparent 100%);
         }
 
         .liquid-input {
@@ -93,10 +183,27 @@
             transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
         }
 
+        html.dark .liquid-input {
+            background: rgba(15, 23, 42, 0.68);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #F1F5F9;
+        }
+
+        html.dark select.liquid-input option {
+            background-color: #0F172A;
+            color: #F1F5F9;
+        }
+
         .liquid-input:focus {
             background: rgba(255, 255, 255, 0.94);
             border-color: #2563EB;
             box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+
+        html.dark .liquid-input:focus {
+            background: rgba(15, 23, 42, 0.92);
+            border-color: #60A5FA;
+            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.20);
         }
 
         .liquid-segment {
@@ -105,6 +212,56 @@
             -webkit-backdrop-filter: blur(12px);
             border: 1px solid rgba(255, 255, 255, 0.6);
             box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
+        html.dark .liquid-segment {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        /* Dark Mode Semantic Contrasts */
+        html.dark .text-slate-900 { color: #F8FAFC !important; }
+        html.dark .text-slate-800 { color: #E2E8F0 !important; }
+        html.dark .text-slate-700 { color: #CBD5E1 !important; }
+        html.dark .text-slate-600 { color: #94A3B8 !important; }
+        html.dark .text-slate-500 { color: #94A3B8 !important; }
+        html.dark .text-slate-400 { color: #64748B !important; }
+        html.dark .text-blue-700, html.dark .text-blue-600 { color: #60A5FA !important; }
+        html.dark .text-emerald-700 { color: #34D399 !important; }
+        html.dark .text-amber-700, html.dark .text-amber-800, html.dark .text-amber-900 { color: #FBBF24 !important; }
+        html.dark .text-red-700, html.dark .text-red-600 { color: #F87171 !important; }
+        html.dark .bg-white\/30, html.dark .bg-white\/35, html.dark .bg-white\/40, html.dark .bg-white\/45, html.dark .bg-white\/55, html.dark .bg-white\/70, html.dark .bg-white\/75, html.dark .bg-white\/80, html.dark .bg-white\/85 { background-color: rgba(30, 41, 59, 0.58) !important; }
+        html.dark .bg-white { background-color: rgba(51, 65, 85, 0.88) !important; color: #F8FAFC !important; }
+        html.dark .hover\:bg-white:hover, html.dark .hover\:bg-white\/60:hover, html.dark .hover\:bg-white\/70:hover { background-color: rgba(51, 65, 85, 0.72) !important; }
+        html.dark .border-white, html.dark .border-white\/90, html.dark .border-slate-200, html.dark .border-slate-200\/90, html.dark .border-slate-900\/8, html.dark .border-slate-900\/10 { border-color: rgba(255, 255, 255, 0.12) !important; }
+        html.dark .divide-slate-900\/8 > :not([hidden]) ~ :not([hidden]), html.dark .divide-slate-900\/5 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(255, 255, 255, 0.08) !important; }
+        html.dark .bg-slate-900\/5 { background-color: rgba(255, 255, 255, 0.06) !important; }
+        html.dark .has-\[\:checked\]\:bg-white:has(:checked) { background-color: rgba(51, 65, 85, 0.90) !important; color: #F8FAFC !important; }
+
+        /* Active Nav States (Unified Top Bar & Mobile Floating Dock) */
+        .nav-item.nav-active {
+            background: rgba(255, 255, 255, 0.94);
+            color: #2563EB;
+            font-weight: 600;
+            box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1);
+        }
+
+        html.dark .nav-item.nav-active {
+            background: rgba(51, 65, 85, 0.88);
+            color: #60A5FA;
+            box-shadow: 0 2px 12px -2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+        }
+
+        .mobile-nav-item.nav-active {
+            background: rgba(255, 255, 255, 0.92);
+            color: #2563EB;
+            box-shadow: 0 2px 10px -2px rgba(37, 99, 235, 0.16), inset 0 1px 0 rgba(255, 255, 255, 1);
+        }
+
+        html.dark .mobile-nav-item.nav-active {
+            background: rgba(51, 65, 85, 0.92);
+            color: #60A5FA;
+            box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
         }
 
         .tabular-nums {
@@ -164,8 +321,11 @@
     </div>
 
     <!-- OVERLAY GATEWAY LOGIN -->
-    <div id="loginOverlay" class="fixed inset-0 bg-slate-200/35 backdrop-blur-xl flex items-center justify-center z-50 hidden p-4">
-        <div class="liquid-glass-strong p-8 rounded-[28px] w-full max-w-sm">
+    <div id="loginOverlay" class="fixed inset-0 bg-slate-200/35 dark:bg-slate-950/60 backdrop-blur-xl flex items-center justify-center z-50 hidden p-4">
+        <div class="liquid-glass-strong p-8 rounded-[28px] w-full max-w-sm relative">
+            <button type="button" onclick="toggleThemeMode()" class="theme-toggle-btn absolute top-5 right-5 w-9 h-9 rounded-xl bg-white/70 border border-white/90 text-slate-700 hover:bg-white flex items-center justify-center transition-colors shadow-xs" aria-label="Ganti Tema Terang/Gelap" title="Ganti Mode Gelap/Terang">
+                <i class="fa-solid fa-moon text-xs"></i>
+            </button>
             <div class="mb-6">
                 <div class="flex items-center gap-3.5 mb-3">
                     <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 text-white flex items-center justify-center shadow-[0_10px_24px_-6px_rgba(37,99,235,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] shrink-0">
@@ -213,6 +373,21 @@
                 <button type="button" onclick="hideEl('settingsPanelModal')" class="w-8 h-8 rounded-xl text-slate-500 hover:bg-white/70 flex items-center justify-center transition-colors"><i class="fa-solid fa-xmark text-sm"></i></button>
             </div>
             <div class="p-5 space-y-2.5">
+                <div class="px-3.5 py-2.5 rounded-xl bg-white/45 border border-slate-900/8 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 text-white flex items-center justify-center shrink-0">
+                            <span class="font-extrabold text-[11px] tracking-tighter">HS</span>
+                        </div>
+                        <div class="min-w-0">
+                            <div id="sidebarAccountName" class="text-xs font-bold text-slate-900 truncate">-</div>
+                            <div id="roleLabel" class="text-[11px] text-slate-500 truncate">Memuat sesi...</div>
+                        </div>
+                    </div>
+                    <span class="text-[11px] font-medium text-blue-700 whitespace-nowrap shrink-0">Hanya di dalam rumah</span>
+                </div>
+                <button type="button" onclick="toggleThemeMode()" class="w-full bg-white/75 border border-white/90 text-slate-800 hover:bg-white font-semibold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs">
+                    <i class="theme-toggle-icon fa-solid fa-moon"></i> <span id="lblThemeMenuText">Aktifkan Dark Mode</span>
+                </button>
                 <button type="button" onclick="openChangePasswordModal(); hideEl('settingsPanelModal');" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs">
                     <i class="fa-solid fa-key"></i> Ubah Password Web Panel
                 </button>
@@ -368,83 +543,77 @@
     </div>
 
     <!-- APP WORKSPACE SHELL -->
-    <div id="appShell" class="min-h-screen flex flex-col lg:flex-row hidden lg:p-4 lg:gap-4 max-w-[1600px] mx-auto">
-        <!-- FLOATING GLASS SIDEBAR (DESKTOP) -->
-        <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 liquid-glass rounded-[26px] sticky top-4 h-[calc(100vh-2rem)] overflow-hidden">
-            <div class="h-16 px-4 flex items-center gap-3 border-b border-slate-900/8">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 text-white flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(37,99,235,0.5),inset_0_1px_0_rgba(255,255,255,0.45)] shrink-0">
-                    <span class="font-extrabold text-xs tracking-tighter select-none">HS</span>
+    <div id="appShell" class="min-h-screen flex flex-col hidden max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 pt-2.5 sm:pt-3.5 pb-24 lg:pb-8 gap-3.5">
+        <!-- UNIFIED FLOATING LIQUID GLASS TOP BAR (SINGLE ROW, ZERO STACKING) -->
+        <header id="mainTopBar" class="h-14 lg:h-[60px] liquid-glass rounded-[20px] px-3.5 sm:px-5 flex items-center justify-between gap-3 lg:gap-6 sticky top-2.5 sm:top-3.5 z-40">
+            <!-- Zone 1: Brand Wordmark -->
+            <button type="button" onclick="switchTab('home')" class="flex items-center gap-2.5 min-w-0 shrink-0 text-left focus:outline-none">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 text-white flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.45)] shrink-0">
+                    <span class="font-extrabold text-[11px] sm:text-xs tracking-tighter select-none">HS</span>
                 </div>
-                <div class="min-w-0">
-                    <span class="block text-sm font-bold tracking-tight text-slate-900 truncate">Administrator</span>
-                    <span class="block text-[11px] font-medium text-blue-700 truncate">Hanya di dalam rumah</span>
-                </div>
-            </div>
-            <nav class="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Navigasi Utama">
-                <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 transition-colors whitespace-nowrap shrink-0">
-                    <i class="fa-solid fa-desktop w-4 text-center"></i>
-                    <span>Monitor Perangkat</span>
+                <span class="text-sm sm:text-[15px] font-bold tracking-tight text-slate-900 whitespace-nowrap">Administrator</span>
+            </button>
+
+            <!-- Zone 2: Integrated Desktop Glass Segmented Nav Bar -->
+            <nav class="hidden lg:flex items-center gap-1 p-1 rounded-2xl liquid-segment shrink-0" aria-label="Navigasi Utama">
+                <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-item px-3.5 py-1.5 rounded-xl text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-2">
+                    <i class="fa-solid fa-desktop text-xs"></i>
+                    <span>Monitor</span>
                 </button>
-                <button type="button" onclick="switchTab('user-manager'); loadMktkUserManagerList();" id="nav-user-manager" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 transition-colors whitespace-nowrap shrink-0">
-                    <i class="fa-solid fa-ticket w-4 text-center"></i>
-                    <span>Manajemen Voucher</span>
+                <button type="button" onclick="switchTab('user-manager'); loadMktkUserManagerList();" id="nav-user-manager" class="nav-item px-3.5 py-1.5 rounded-xl text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-2">
+                    <i class="fa-solid fa-ticket text-xs"></i>
+                    <span>Voucher</span>
                 </button>
-                <button type="button" onclick="switchTab('pembayaran-portal')" id="nav-pembayaran-portal" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 transition-colors whitespace-nowrap shrink-0">
-                    <i class="fa-solid fa-receipt w-4 text-center"></i>
-                    <span>Portal Pembayaran</span>
+                <button type="button" onclick="switchTab('pembayaran-portal')" id="nav-pembayaran-portal" class="nav-item px-3.5 py-1.5 rounded-xl text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-2">
+                    <i class="fa-solid fa-receipt text-xs"></i>
+                    <span>Pembayaran</span>
                 </button>
-                <button type="button" onclick="switchTab('users')" id="nav-users" class="nav-item admin-only hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 transition-colors whitespace-nowrap shrink-0">
-                    <i class="fa-solid fa-users w-4 text-center"></i>
-                    <span>Pelanggan Web</span>
+                <button type="button" onclick="switchTab('users')" id="nav-users" class="nav-item admin-only hidden px-3.5 py-1.5 rounded-xl text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-2">
+                    <i class="fa-solid fa-users text-xs"></i>
+                    <span>Pelanggan</span>
                 </button>
-                <button type="button" onclick="switchTab('mac-history'); loadMacHistoryList();" id="nav-mac-history" class="nav-item admin-only hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-white/60 transition-colors whitespace-nowrap shrink-0">
-                    <i class="fa-solid fa-microchip w-4 text-center"></i>
+                <button type="button" onclick="switchTab('mac-history'); loadMacHistoryList();" id="nav-mac-history" class="nav-item admin-only hidden px-3.5 py-1.5 rounded-xl text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-2">
+                    <i class="fa-solid fa-microchip text-xs"></i>
                     <span>Riwayat MAC</span>
                 </button>
             </nav>
-            <div class="p-4 border-t border-slate-900/8 bg-white/35 text-xs text-slate-600 space-y-0.5">
-                <div id="sidebarAccountName" class="font-semibold text-slate-900 truncate">-</div>
-                <div id="roleLabel" class="text-slate-500">Memuat sesi...</div>
+
+            <!-- Zone 3: Compact Utility & Action Cluster -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 whitespace-nowrap mr-1 tabular-nums">
+                    <span id="activeCounter">0</span> Online
+                </span>
+                <button type="button" id="btnInstallPwaHeader" onclick="triggerPwaInstall()" class="hidden w-9 h-9 xl:w-auto xl:px-3 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors items-center justify-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs" title="Install Aplikasi di Chrome" aria-label="Install Aplikasi">
+                    <i class="fa-solid fa-download"></i><span class="hidden xl:inline">Install</span>
+                </button>
+                <button type="button" onclick="toggleThemeMode()" class="theme-toggle-btn w-9 h-9 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors flex items-center justify-center shrink-0 shadow-xs" aria-label="Ganti Tema Terang/Gelap" title="Dark Mode / Light Mode">
+                    <i class="fa-solid fa-moon"></i>
+                </button>
+                <button type="button" onclick="showEl('settingsPanelModal')" class="w-9 h-9 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors flex items-center justify-center shrink-0 shadow-xs" aria-label="Pengaturan Sistem" title="Pengaturan Sistem">
+                    <i class="fa-solid fa-sliders"></i>
+                </button>
+                <button type="button" onclick="submitLogout()" class="w-9 h-9 sm:w-auto sm:px-3 text-xs font-semibold text-red-700 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-600 hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0" aria-label="Keluar" title="Keluar Sesi">
+                    <i class="fa-solid fa-right-from-bracket"></i><span class="hidden sm:inline">Keluar</span>
+                </button>
             </div>
-        </aside>
+        </header>
+
+        <!-- CLEAN WORKSPACE SUB-HEADER (CONTEXT & SESSION) -->
+        <div class="flex items-center justify-between gap-3 px-1.5 text-xs text-slate-500 tabular-nums">
+            <div class="flex items-center gap-2 min-w-0 truncate">
+                <span id="headerSectionTitle" class="font-semibold text-slate-800 whitespace-nowrap">Monitor Perangkat</span>
+                <span aria-hidden="true">·</span>
+                <span class="text-blue-700 font-medium truncate">Hanya di dalam rumah</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
+                <span class="sm:hidden font-semibold text-emerald-700"><span id="mobileActiveCounter">0</span> Online</span>
+                <span class="sm:hidden" aria-hidden="true">·</span>
+                <span id="headerRoleText" class="font-medium text-slate-600">Sesi aktif</span>
+            </div>
+        </div>
 
         <!-- MAIN VIEWPORT -->
-        <div class="flex-1 flex flex-col min-w-0 pb-20 lg:pb-4 gap-4 p-3 sm:p-4 lg:p-0">
-            <!-- FLOATING GLASS TOP BAR (STRICT 3-ZONE CONTRACT) -->
-            <header class="h-16 liquid-glass rounded-[22px] px-4 sm:px-6 flex items-center justify-between gap-4 sm:gap-8 sticky top-3 lg:top-4 z-30">
-                <!-- Zone 1 -->
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="lg:hidden w-8 h-8 rounded-xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 text-white flex items-center justify-center shadow-xs shrink-0">
-                        <span class="font-extrabold text-[11px] tracking-tighter select-none">HS</span>
-                    </div>
-                    <div class="lg:hidden min-w-0">
-                        <span class="block text-sm font-bold tracking-tight text-slate-900 truncate">Administrator</span>
-                        <span class="block text-[10px] font-medium text-blue-700 truncate">Hanya di dalam rumah</span>
-                    </div>
-                    <span id="headerSectionTitle" class="hidden lg:inline text-sm font-semibold text-slate-900 whitespace-nowrap truncate">Monitor Perangkat</span>
-                </div>
-
-                <!-- Zone 2 -->
-                <div class="hidden sm:flex items-center gap-2 text-xs text-slate-600 whitespace-nowrap shrink-0 tabular-nums">
-                    <span class="text-emerald-700 font-semibold"><span id="activeCounter">0</span> perangkat online</span>
-                    <span aria-hidden="true">·</span>
-                    <span id="headerRoleText">Sesi aktif</span>
-                </div>
-
-                <!-- Zone 3 -->
-                <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" id="btnInstallPwaHeader" onclick="triggerPwaInstall()" class="hidden px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs">
-                        <i class="fa-solid fa-download mr-1.5"></i>Install App
-                    </button>
-                    <button type="button" onclick="showEl('settingsPanelModal')" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shrink-0 shadow-xs">
-                        <i class="fa-solid fa-sliders mr-1.5"></i>Pengaturan
-                    </button>
-                    <button type="button" onclick="submitLogout()" class="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-600 hover:text-white transition-colors whitespace-nowrap shrink-0">
-                        <i class="fa-solid fa-right-from-bracket mr-1"></i>Keluar
-                    </button>
-                </div>
-            </header>
-
+        <div class="flex-1 flex flex-col min-w-0 gap-4">
             <main class="flex-1 space-y-4">
                 <!-- LIVE SYSTEM CLOCK, SERVER UPTIME (AUG 2020), SPEED & MULTI-UNIT DATA USAGE -->
                 <section id="liveSystemTelemetryBar" class="liquid-glass rounded-[22px] overflow-hidden">
@@ -464,10 +633,15 @@
                             <span id="serverUptimeHMS" class="font-mono text-[11px] font-medium text-emerald-700 mt-0.5 tabular-nums block">0 Jam · 0 Menit · 0 Detik</span>
                         </div>
                         <div class="p-4 sm:px-5">
-                            <span class="text-xs text-slate-500 flex items-center gap-1.5 mb-1">
-                                <i class="fa-solid fa-gauge-high text-indigo-600 text-[11px]"></i> Kecepatan &amp; Latensi
-                            </span>
-                            <span id="liveSpeedValue" class="font-mono font-bold text-sm text-slate-900 tabular-nums block">0.00 Mbps</span>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-xs text-slate-500 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-gauge-high text-indigo-600 text-[11px]"></i> Kecepatan &amp; Latensi
+                                </span>
+                                <button type="button" onclick="runLiveSpeedTest(true)" id="btnRetestSpeed" class="text-[10px] font-semibold text-blue-600 hover:underline whitespace-nowrap shrink-0" title="Uji ulang kecepatan koneksi ke server">
+                                    <i class="fa-solid fa-rotate mr-0.5"></i>Uji Ulang
+                                </button>
+                            </div>
+                            <span id="liveSpeedValue" class="font-mono font-bold text-sm text-slate-900 tabular-nums block">Mengukur...</span>
                             <span id="liveLatencyText" class="font-mono text-[11px] text-slate-500 mt-0.5 tabular-nums block truncate">Ping Server: -- ms</span>
                         </div>
                         <div class="p-4 sm:px-5">
@@ -862,27 +1036,27 @@
             </main>
         </div>
 
-        <!-- COMPACT FLOATING GLASS MOBILE DOCK (<= 60px) -->
-        <nav id="globalTaskbar" class="lg:hidden fixed bottom-2.5 inset-x-3 liquid-glass-strong rounded-2xl px-2 py-1.5 z-40 hidden justify-around items-center" aria-label="Navigasi Mobile">
-            <button type="button" onclick="switchTab('home')" id="tab-home" class="mobile-nav-item flex flex-col items-center gap-0.5 px-2 py-1 text-slate-500 whitespace-nowrap shrink-0">
-                <i class="fa-solid fa-desktop text-sm"></i>
-                <span class="text-[10px] font-semibold">Monitor</span>
+        <!-- COMPACT FLOATING GLASS MOBILE DOCK (iOS LIQUID GLASS PILL BAR) -->
+        <nav id="globalTaskbar" class="lg:hidden fixed bottom-3 inset-x-3 max-w-lg mx-auto liquid-glass-strong rounded-[22px] p-1.5 z-40 hidden items-center gap-1" aria-label="Navigasi Mobile">
+            <button type="button" onclick="switchTab('home')" id="tab-home" class="mobile-nav-item flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
+                <i class="fa-solid fa-desktop text-[13px]"></i>
+                <span class="text-[10px] font-semibold truncate">Monitor</span>
             </button>
-            <button type="button" onclick="switchTab('user-manager'); loadMktkUserManagerList();" id="tab-user-manager" class="mobile-nav-item flex flex-col items-center gap-0.5 px-2 py-1 text-slate-500 whitespace-nowrap shrink-0">
-                <i class="fa-solid fa-ticket text-sm"></i>
-                <span class="text-[10px] font-semibold">Voucher</span>
+            <button type="button" onclick="switchTab('user-manager'); loadMktkUserManagerList();" id="tab-user-manager" class="mobile-nav-item flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
+                <i class="fa-solid fa-ticket text-[13px]"></i>
+                <span class="text-[10px] font-semibold truncate">Voucher</span>
             </button>
-            <button type="button" onclick="switchTab('pembayaran-portal')" id="tab-pembayaran-portal" class="mobile-nav-item flex flex-col items-center gap-0.5 px-2 py-1 text-slate-500 whitespace-nowrap shrink-0">
-                <i class="fa-solid fa-receipt text-sm"></i>
-                <span class="text-[10px] font-semibold">Bayar</span>
+            <button type="button" onclick="switchTab('pembayaran-portal')" id="tab-pembayaran-portal" class="mobile-nav-item flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
+                <i class="fa-solid fa-receipt text-[13px]"></i>
+                <span class="text-[10px] font-semibold truncate">Bayar</span>
             </button>
-            <button type="button" onclick="switchTab('users')" id="tab-users" class="mobile-nav-item admin-only hidden flex flex-col items-center gap-0.5 px-2 py-1 text-slate-500 whitespace-nowrap shrink-0">
-                <i class="fa-solid fa-users text-sm"></i>
-                <span class="text-[10px] font-semibold">Customer</span>
+            <button type="button" onclick="switchTab('users')" id="tab-users" class="mobile-nav-item admin-only hidden flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
+                <i class="fa-solid fa-users text-[13px]"></i>
+                <span class="text-[10px] font-semibold truncate">Akun</span>
             </button>
-            <button type="button" onclick="switchTab('mac-history'); loadMacHistoryList();" id="tab-mac-history" class="mobile-nav-item admin-only hidden flex flex-col items-center gap-0.5 px-2 py-1 text-slate-500 whitespace-nowrap shrink-0">
-                <i class="fa-solid fa-microchip text-sm"></i>
-                <span class="text-[10px] font-semibold">MAC</span>
+            <button type="button" onclick="switchTab('mac-history'); loadMacHistoryList();" id="tab-mac-history" class="mobile-nav-item admin-only hidden flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
+                <i class="fa-solid fa-microchip text-[13px]"></i>
+                <span class="text-[10px] font-semibold truncate">MAC</span>
             </button>
         </nav>
     </div>
@@ -951,17 +1125,33 @@
             });
         }
 
+        function formatDurationMs(totalMs) {
+            if (!totalMs || totalMs <= 0 || isNaN(totalMs)) return '0 Mnt';
+            const totalMenit = Math.floor(totalMs / 60000);
+            const menit = totalMenit % 60;
+            const totalJam = Math.floor(totalMenit / 60);
+            const jam = totalJam % 24;
+            const totalHari = Math.floor(totalJam / 24);
+            const tahun = Math.floor(totalHari / 365);
+            const sisaHariTahun = totalHari % 365;
+            const bulan = Math.floor(sisaHariTahun / 30);
+            const hari = sisaHariTahun % 30;
+
+            const parts = [];
+            if (tahun > 0) parts.push(`${tahun} Thn`);
+            if (bulan > 0) parts.push(`${bulan} Bln`);
+            if (hari > 0) parts.push(`${hari} Hr`);
+            if (jam > 0) parts.push(`${jam} Jam`);
+            if (menit > 0 || parts.length === 0) parts.push(`${menit} Mnt`);
+            return parts.join(' ');
+        }
+
         function formatSessionDuration(loginStr, logoutStr) {
             if (!loginStr) return '-';
             const start = new Date(loginStr).getTime();
             const end = logoutStr ? new Date(logoutStr).getTime() : Date.now();
             if (isNaN(start) || isNaN(end) || end < start) return '-';
-            const mins = Math.floor((end - start) / 60000);
-            if (mins < 60) return `${mins}m`;
-            const hrs = Math.floor(mins / 60);
-            if (hrs < 24) return `${hrs}j ${mins % 60}m`;
-            const days = Math.floor(hrs / 24);
-            return `${days}h ${hrs % 24}j`;
+            return formatDurationMs(end - start);
         }
 
         function inferDeviceIcon(deviceName, identity) {
@@ -1864,9 +2054,29 @@
 
         let serverClockOffsetMs = 0;
         let lastApiLatencyMs = null;
+        let lastMeasuredLinkBps = 0;
+        let isSpeedTesting = false;
+        let speedTestInitialDone = false;
         let deferredPwaPrompt = null;
         let telemetryClockTimer = null;
         const SERVER_AUG_2020_START = new Date('2020-08-01T00:00:00+07:00');
+
+        function applyThemeUI() {
+            const isDark = document.documentElement.classList.contains('dark');
+            document.querySelectorAll('.theme-toggle-btn i, .theme-toggle-icon').forEach(icon => {
+                icon.className = isDark ? 'fa-solid fa-sun text-amber-400 text-xs' : 'fa-solid fa-moon text-xs';
+            });
+            const lbl = el('lblThemeMenuText');
+            if (lbl) lbl.textContent = isDark ? 'Aktifkan Light Mode' : 'Aktifkan Dark Mode';
+            const metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (metaTheme) metaTheme.setAttribute('content', isDark ? '#070B14' : '#EEF2F8');
+        }
+
+        function toggleThemeMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('hs_theme_mode', isDark ? 'dark' : 'light');
+            applyThemeUI();
+        }
 
         function formatBytesAll(totalBytes) {
             const bytes = Number(totalBytes) || 0;
@@ -1899,6 +2109,38 @@
             if (val >= 1e6) return `${(val / 1e6).toFixed(2)} Mbps`;
             if (val >= 1e3) return `${(val / 1e3).toFixed(1)} Kbps`;
             return `${Math.round(val)} bps`;
+        }
+
+        async function runLiveSpeedTest(manual = false) {
+            if (isSpeedTesting) return;
+            isSpeedTesting = true;
+            const btn = el('btnRetestSpeed');
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-0.5"></i>Mengukur...';
+            try {
+                // Uji awal 1.5 MB; jika cepat (< 250ms), lanjut burst 6 MB agar akurat untuk LAN/Fiber kencang tanpa cap 5 Mbps
+                let testBytes = 1572864;
+                let tStart = performance.now();
+                let res = await fetch(`/api/network/speedtest?bytes=${testBytes}&_=${Date.now()}`, { cache: 'no-store' });
+                let buf = await res.arrayBuffer();
+                let elapsedSec = Math.max(0.001, (performance.now() - tStart) / 1000);
+
+                if (elapsedSec < 0.25) {
+                    testBytes = 6291456;
+                    tStart = performance.now();
+                    res = await fetch(`/api/network/speedtest?bytes=${testBytes}&_=${Date.now()}`, { cache: 'no-store' });
+                    buf = await res.arrayBuffer();
+                    elapsedSec = Math.max(0.001, (performance.now() - tStart) / 1000);
+                }
+
+                lastMeasuredLinkBps = Math.round((buf.byteLength * 8) / elapsedSec);
+                if (el('liveSpeedValue')) el('liveSpeedValue').textContent = formatSpeedBps(lastMeasuredLinkBps);
+                if (manual) showToast(`Kecepatan terukur: ${formatSpeedBps(lastMeasuredLinkBps)}`, 'success');
+            } catch (e) {
+                if (manual) showToast('Gagal menguji kecepatan koneksi.', 'error');
+            } finally {
+                isSpeedTesting = false;
+                if (btn) btn.innerHTML = '<i class="fa-solid fa-rotate mr-0.5"></i>Uji Ulang';
+            }
         }
 
         function updateLiveClockAndUptime() {
@@ -1977,7 +2219,8 @@
                 e.preventDefault();
                 deferredPwaPrompt = e;
                 if (!isStandalone) {
-                    showEl('btnInstallPwaHeader');
+                    const hdrInstall = el('btnInstallPwaHeader');
+                    if (hdrInstall) { hdrInstall.classList.remove('hidden'); hdrInstall.classList.add('flex'); }
                     showEl('btnInstallPwaSettings');
                 }
             });
@@ -2025,6 +2268,10 @@
         function startPolling() {
             if (pollTimer) clearInterval(pollTimer);
             fetchMonitor();
+            if (!speedTestInitialDone) {
+                speedTestInitialDone = true;
+                runLiveSpeedTest(false);
+            }
             pollTimer = setInterval(fetchMonitor, 4000);
         }
 
@@ -2043,6 +2290,7 @@
 
                 globalData = d.devices || [];
                 el('activeCounter').textContent = d.activeCount || 0;
+                if (el('mobileActiveCounter')) el('mobileActiveCounter').textContent = d.activeCount || 0;
 
                 let tBytes = 0;
                 globalData.forEach(dev => { tBytes += parseInt(dev.used_bytes || 0, 10); });
@@ -2053,11 +2301,15 @@
                 el('sumTraffic').textContent = formattedTraffic;
                 if (el('totalUsagePrimary')) el('totalUsagePrimary').textContent = formattedTraffic;
                 if (el('totalUsageScale')) el('totalUsageScale').textContent = formatBytesScaleBreakdown(totalBytes);
-                if (el('liveSpeedValue')) el('liveSpeedValue').textContent = formatSpeedBps(totalSpeedBps);
+                if (el('liveSpeedValue')) {
+                    const primarySpeed = totalSpeedBps > 0 ? totalSpeedBps : lastMeasuredLinkBps;
+                    el('liveSpeedValue').textContent = primarySpeed > 0 ? formatSpeedBps(primarySpeed) : 'Mengukur...';
+                }
                 if (el('liveLatencyText')) {
-                    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-                    const downlinkStr = (conn && conn.downlink) ? ` · Link: ${conn.downlink} Mbps` : '';
-                    el('liveLatencyText').textContent = `Ping Server: ${lastApiLatencyMs} ms${downlinkStr}`;
+                    const speedSub = totalSpeedBps > 0 && lastMeasuredLinkBps > 0
+                        ? `Link: ${formatSpeedBps(lastMeasuredLinkBps)} · `
+                        : (totalSpeedBps === 0 ? 'Trafik Hotspot: 0 Mbps · ' : '');
+                    el('liveLatencyText').textContent = `${speedSub}Ping: ${lastApiLatencyMs} ms`;
                 }
 
                 if (userRole === 'admin') {
@@ -2125,7 +2377,7 @@
                 const sessionCount = Array.isArray(dev.history) ? dev.history.length : 0;
 
                 h += `
-                    <article onclick="triggerDeviceHistoryModal('${safeKey}')" class="liquid-glass-card rounded-[22px] p-4 cursor-pointer flex flex-col justify-between gap-3 ${isOnline ? 'ring-1 ring-emerald-500/35' : 'opacity-90'}">
+                    <article onclick="triggerDeviceHistoryModal('${safeKey}')" class="liquid-glass-card rounded-[22px] p-4 cursor-pointer flex flex-col justify-between gap-3 ${isOnline ? 'online-glass-shimmer ring-1 ring-emerald-500/40' : 'opacity-85'}">
                         <div>
                             <div class="flex items-start justify-between gap-2.5">
                                 <div class="flex items-start gap-2.5 min-w-0">
@@ -2263,23 +2515,23 @@
             el('headerSectionTitle').textContent = SECTION_TITLES[t] || 'Administrator';
 
             document.querySelectorAll('.nav-item').forEach(btn => {
-                btn.classList.remove('bg-white/85', 'text-blue-700', 'font-semibold', 'shadow-xs', 'border', 'border-white');
+                btn.classList.remove('nav-active');
                 btn.classList.add('text-slate-600', 'font-medium');
             });
-            const activeSidebar = el('nav-' + t);
-            if (activeSidebar) {
-                activeSidebar.classList.remove('text-slate-600', 'font-medium');
-                activeSidebar.classList.add('bg-white/85', 'text-blue-700', 'font-semibold', 'shadow-xs', 'border', 'border-white');
+            const activeNav = el('nav-' + t);
+            if (activeNav) {
+                activeNav.classList.remove('text-slate-600', 'font-medium');
+                activeNav.classList.add('nav-active');
             }
 
             document.querySelectorAll('.mobile-nav-item').forEach(btn => {
-                btn.classList.remove('text-blue-600');
+                btn.classList.remove('nav-active');
                 btn.classList.add('text-slate-500');
             });
             const activeMobile = el('tab-' + t);
             if (activeMobile) {
                 activeMobile.classList.remove('text-slate-500');
-                activeMobile.classList.add('text-blue-600');
+                activeMobile.classList.add('nav-active');
             }
 
             if (t === 'pembayaran-portal') loadPembayaranDataPortal();
@@ -2289,6 +2541,7 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            applyThemeUI();
             initPWAFeatures();
             startLiveClockEngine();
             verifyIP();
