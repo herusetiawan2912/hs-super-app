@@ -5,9 +5,9 @@ const path = require('path');
 const crypto = require('crypto');
 
 const app = express();
-const PORT = 3003;
-const LARAVEL_API_BASE = "http://172.17.0.1:8000/api"; 
-const EXTERNAL_API_KEY = "HesyaSecretAPIKey2026_MajuBersama"; 
+const PORT = process.env.PORT || 3000;
+const LARAVEL_API_BASE = process.env.LARAVEL_API_BASE || "http://172.17.0.1:8000/api"; 
+const EXTERNAL_API_KEY = process.env.EXTERNAL_API_KEY || "HesyaSecretAPIKey2026_MajuBersama"; 
 
 app.use(cors({
     origin: '*',
@@ -18,7 +18,7 @@ app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-const DATA_DIR = path.join('/app', 'data');
+const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'history.json');
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const PERMISSIONS_FILE = path.join(DATA_DIR, 'permissions.json');
@@ -87,26 +87,37 @@ const queueSaveDb = () => {
 };
 
 function dapatkanWaktuWIB() {
-    const stringWaktu = new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" });
-    return new Date(stringWaktu);
+    return new Date();
+}
+
+function parseExpiredDate(val) {
+    if (!val || val === "Unlimited") return null;
+    const str = String(val).trim();
+    if (!str) return null;
+    const hasTz = /([Zz]|[+-]\d{2}:?\d{2})$/.test(str);
+    const parsed = new Date(hasTz ? str : `${str}+07:00`);
+    return isNaN(parsed.getTime()) ? null : parsed;
 }
 
 function writeSystemLog(category, actionType, detailObjectOrMessage) {
-    const waktuWIB = dapatkanWaktuWIB().toLocaleString('id-ID');
+    const waktuWIB = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
     let detailText = typeof detailObjectOrMessage === 'object' ? JSON.stringify(detailObjectOrMessage, null, 2) : detailObjectOrMessage;
     const formatLog = `[${waktuWIB} WIB] [${category.toUpperCase()}] [${actionType}]\nPAYLOAD DATA:\n${detailText}\n-------------------------------------------\n`;
     
     try { fs.appendFileSync(SYSTEM_LOG_FILE, formatLog, 'utf8'); } catch(e){}
 
-    fetch('http://hesya-log-bot:3009/api/log/trigger', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            category: category,
-            actionType: actionType,
-            detail: detailObjectOrMessage
-        })
-    }).catch(err => {});
+    if (process.env.LOG_BOT_URL) {
+        fetch(`${process.env.LOG_BOT_URL}/api/log/trigger`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                category: category,
+                actionType: actionType,
+                detail: detailObjectOrMessage
+            }),
+            signal: AbortSignal.timeout(2000)
+        }).catch(err => {});
+    }
 }
 
 function parseTrafficStringToBytes(textVolume) {
@@ -133,7 +144,9 @@ function hitungTotalUptime(history, status) {
 function cekApakahCustomerExpired(username) {
     const cust = accounts.customers[username];
     if (!cust || !cust.expiredDate || cust.expiredDate === "Unlimited") return false;
-    return dapatkanWaktuWIB() > new Date(cust.expiredDate);
+    const expDate = parseExpiredDate(cust.expiredDate);
+    if (!expDate) return false;
+    return Date.now() > expDate.getTime();
 }
 
 // ================= COORPORATE QUEUE WORKER ENGINE =================
@@ -150,7 +163,8 @@ setInterval(async () => {
             const resKick = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/kick-active`, { 
                 method: 'POST', 
                 headers: { 'Content-Type': 'application/json' }, 
-                body: JSON.stringify({ username: task.name }) 
+                body: JSON.stringify({ username: task.name }),
+                signal: AbortSignal.timeout(2500)
             });
             laravelKickRes = await resKick.text();
         } catch (e) { laravelKickRes = `Error: ${e.message}`; }
@@ -178,7 +192,8 @@ setInterval(async () => {
             const resDel = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/delete-user`, { 
                 method: 'POST', 
                 headers: { 'Content-Type': 'application/json' }, 
-                body: JSON.stringify({ username: task.name }) 
+                body: JSON.stringify({ username: task.name }),
+                signal: AbortSignal.timeout(2500)
             });
             laravelDeleteRes = await resDel.text();
         } catch (e) { laravelDeleteRes = `Error: ${e.message}`; }
@@ -190,7 +205,8 @@ setInterval(async () => {
             const resUpdate = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/update-user`, { 
                 method: 'POST', 
                 headers: { 'Content-Type': 'application/json' }, 
-                body: JSON.stringify({ old_username: task.oldName, name: task.name, password: task.password, profile: task.profile, comment: task.comment }) 
+                body: JSON.stringify({ old_username: task.oldName, name: task.name, password: task.password, profile: task.profile, comment: task.comment }),
+                signal: AbortSignal.timeout(2500)
             });
             laravelUpdateRes = await resUpdate.text();
             writeSystemLog("QUEUE-WORKER", "EXECUTE-UPDATE-SUCCESS", { username: task.name, old_name: task.oldName, laravel_response: laravelUpdateRes });
@@ -202,7 +218,8 @@ setInterval(async () => {
             const resDisable = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/disable-user`, { 
                 method: 'POST', 
                 headers: { 'Content-Type': 'application/json' }, 
-                body: JSON.stringify({ username: task.name }) 
+                body: JSON.stringify({ username: task.name }),
+                signal: AbortSignal.timeout(2500)
             });
             laravelDisableRes = await resDisable.text();
         } catch (e) { laravelDisableRes = `Error: ${e.message}`; }
@@ -225,7 +242,8 @@ setInterval(async () => {
             const resEnable = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/enable-user`, { 
                 method: 'POST', 
                 headers: { 'Content-Type': 'application/json' }, 
-                body: JSON.stringify({ username: task.name }) 
+                body: JSON.stringify({ username: task.name }),
+                signal: AbortSignal.timeout(2500)
             });
             laravelEnableRes = await resEnable.text();
         } catch (e) { laravelEnableRes = `Error: ${e.message}`; }
@@ -236,7 +254,8 @@ setInterval(async () => {
             const resAdd = await fetch(`${LARAVEL_API_BASE}/mikrotik/hotspot/add-user`, { 
                 method: 'POST', 
                 headers: { 'Content-Type': 'application/json' }, 
-                body: JSON.stringify({ name: task.name, password: task.password, profile: task.profile, comment: task.comment }) 
+                body: JSON.stringify({ name: task.name, password: task.password, profile: task.profile, comment: task.comment }),
+                signal: AbortSignal.timeout(2500)
             });
             const laravelAddRes = await resAdd.text();
             writeSystemLog("QUEUE-WORKER", "EXECUTE-INSERT-SUCCESS", { username: task.name, laravel_response: laravelAddRes });
@@ -516,7 +535,15 @@ app.post('/api/mikrotik/logout', (req, res) => {
 
 app.post('/api/data/monitor', (req, res) => {
     const { token } = req.body; if (!token || !accounts.tokens[token]) return res.status(403).json({ message: 'Akses ditolak' });
-    const session = accounts.tokens[token]; let rules = null; let expiredDate = null; if (session.role === 'customer') { const uData = accounts.customers[session.username]; if (uData) { rules = uData.allowedUsers || []; expiredDate = uData.expiredDate; } }
+    const session = accounts.tokens[token]; let rules = null; let expiredDate = null; let isExpired = false;
+    if (session.role === 'customer') {
+        const uData = accounts.customers[session.username];
+        if (uData) {
+            rules = uData.allowedUsers || [];
+            expiredDate = uData.expiredDate || 'Unlimited';
+            isExpired = cekApakahCustomerExpired(session.username);
+        }
+    }
     let devicesArr = Object.values(db.devices).map(d => { const vchLocal = [...permissions, ...pendingVouchers].find(p => p.name.toLowerCase() === d.username.toLowerCase()); return { ...d, createdBy: vchLocal ? vchLocal.createdBy : 'admin', kalkulasi_uptime: hitungTotalUptime(d.history, d.status) }; });
     if (session.role === 'customer' && rules) { 
         devicesArr = devicesArr.filter(d => {
@@ -530,7 +557,7 @@ app.post('/api/data/monitor', (req, res) => {
             });
         }); 
     }
-    res.json({ activeCount: devicesArr.filter(d => d.status === 'online').length, devices: devicesArr, expiredDate });
+    res.json({ activeCount: devicesArr.filter(d => d.status === 'online').length, devices: devicesArr, expiredDate, isExpired });
 });
 
 // ================= FINANCE PORTAL =================
@@ -543,11 +570,93 @@ app.post('/api/customer/submit-payment', (req, res) => {
     res.json({ success: true, message: 'Sukses mengirim bukti transfer!' }); 
 });
 app.post('/api/admin/action-payment', async (req, res) => {
-    const { paymentId, action, tipeDurasi, jumlahDurasi } = req.body; const idx = payments.findIndex(p => p.id === paymentId); if (idx === -1) return res.json({ success: false }); const trx = payments[idx]; if (action === 'reject') { trx.status = 'rejected'; savePayments(); writeSystemLog("FINANCE-PAYMENT", "ADMIN-REJECT-PEMBAYARAN", { target_id: paymentId, customer: trx.username }); return res.json({ success: true }); }
-    if (action === 'approve') { const cTarget = trx.username; let msTambahan = 0; if (tipeDurasi === 'hari') msTambahan = parseInt(jumlahDurasi) * 24 * 60 * 60 * 1000; let tglAcuan = (accounts.customers[cTarget].expiredDate && accounts.customers[cTarget].expiredDate !== "Unlimited" && new Date(accounts.customers[cTarget].expiredDate) > dapatkanWaktuWIB()) ? new Date(accounts.customers[cTarget].expiredDate) : dapatkanWaktuWIB(); accounts.customers[cTarget].expiredDate = new Date(tglAcuan.getTime() + msTambahan).toISOString(); saveAccounts(); trx.status = 'approved'; trx.durasiDisetujui = `${jumlahDurasi} ${tipeDurasi}`; savePayments(); const arsipVoucher = permissions.filter(v => v.createdBy === cTarget); for (let vch of arsipVoucher) { executionQueue.push({ action: 'enable', name: vch.name }); let pIdx = permissions.findIndex(p => p.name === vch.name); if (pIdx !== -1) permissions[pIdx].statusLock = 'active'; } savePermissions(); 
-        writeSystemLog("FINANCE-PAYMENT", "ADMIN-APPROVE-PEMBAYARAN", { target_id: paymentId, customer: cTarget, tambahan_waktu: trx.durasiDisetujui });
-        return res.json({ success: true }); 
+    const { token, paymentId, action, tipeDurasi, jumlahDurasi, modePerpanjangan, expiredDateBaru } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+
+    const idx = payments.findIndex(p => p.id === paymentId);
+    if (idx === -1) return res.json({ success: false, message: 'Transaksi pembayaran tidak ditemukan.' });
+    const trx = payments[idx];
+
+    if (action === 'reject') {
+        trx.status = 'rejected';
+        savePayments();
+        writeSystemLog("FINANCE-PAYMENT", "ADMIN-REJECT-PEMBAYARAN", { target_id: paymentId, customer: trx.username });
+        return res.json({ success: true, message: `Pembayaran ${trx.username} ditolak.` });
     }
+
+    if (action === 'approve') {
+        const cTarget = trx.username;
+        const targetCust = accounts.customers[cTarget];
+        if (!targetCust) {
+            return res.json({ success: false, message: `Akun customer "${cTarget}" belum ada di daftar Pelanggan Web. Buat atau periksa akun customer terlebih dahulu.` });
+        }
+
+        let newExpiredObj = null;
+        let labelDurasi = '';
+
+        if (modePerpanjangan === 'tanggal' || (!jumlahDurasi && expiredDateBaru)) {
+            if (!expiredDateBaru) {
+                return res.json({ success: false, message: 'Pilih tanggal masa aktif baru terlebih dahulu!' });
+            }
+            if (expiredDateBaru === 'Unlimited') {
+                targetCust.expiredDate = 'Unlimited';
+                labelDurasi = 'Unlimited';
+            } else {
+                newExpiredObj = parseExpiredDate(expiredDateBaru);
+                if (!newExpiredObj) {
+                    return res.json({ success: false, message: 'Format tanggal masa aktif baru tidak valid!' });
+                }
+                targetCust.expiredDate = newExpiredObj.toISOString();
+                labelDurasi = `Sampai ${newExpiredObj.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric' })}`;
+            }
+        } else {
+            const angka = parseInt(jumlahDurasi, 10);
+            if (isNaN(angka) || angka <= 0) {
+                return res.json({ success: false, message: 'Masukkan jumlah durasi perpanjangan yang valid (> 0)!' });
+            }
+            const sekarang = new Date();
+            const existingExp = parseExpiredDate(targetCust.expiredDate);
+            const tglAcuan = (existingExp && existingExp.getTime() > sekarang.getTime()) ? new Date(existingExp.getTime()) : new Date(sekarang.getTime());
+
+            if (tipeDurasi === 'bulan') {
+                tglAcuan.setMonth(tglAcuan.getMonth() + angka);
+            } else if (tipeDurasi === 'tahun') {
+                tglAcuan.setFullYear(tglAcuan.getFullYear() + angka);
+            } else if (tipeDurasi === 'jam') {
+                tglAcuan.setTime(tglAcuan.getTime() + angka * 60 * 60 * 1000);
+            } else {
+                tglAcuan.setTime(tglAcuan.getTime() + angka * 24 * 60 * 60 * 1000);
+            }
+
+            newExpiredObj = tglAcuan;
+            targetCust.expiredDate = newExpiredObj.toISOString();
+            labelDurasi = `${angka} ${tipeDurasi || 'hari'}`;
+        }
+
+        saveAccounts();
+        trx.status = 'approved';
+        trx.durasiDisetujui = labelDurasi;
+        savePayments();
+
+        const arsipVoucher = permissions.filter(v => v.createdBy === cTarget);
+        for (let vch of arsipVoucher) {
+            executionQueue.push({ action: 'enable', name: vch.name });
+            let pIdx = permissions.findIndex(p => p.name === vch.name);
+            if (pIdx !== -1) permissions[pIdx].statusLock = 'active';
+        }
+        savePermissions();
+
+        writeSystemLog("FINANCE-PAYMENT", "ADMIN-APPROVE-PEMBAYARAN", { target_id: paymentId, customer: cTarget, tambahan_waktu: trx.durasiDisetujui, expired_baru: targetCust.expiredDate });
+        return res.json({
+            success: true,
+            message: `Pembayaran ${cTarget} disetujui! Masa aktif diperbarui.`,
+            newExpiredDate: targetCust.expiredDate,
+            durasiDisetujui: trx.durasiDisetujui
+        });
+    }
+
+    return res.json({ success: false, message: 'Aksi tidak dikenal.' });
 });
 app.post('/api/payment/delete', (req, res) => {
     const { token, paymentId } = req.body; const session = accounts.tokens[token];
@@ -560,25 +669,37 @@ app.post('/api/payment/delete', (req, res) => {
 
 // ================= MANAJEMEN AKUN CUSTOMER WEB =================
 app.post('/api/admin/create-user', async (req, res) => { 
-    const { username, password, email, allowedUsers, expiredDate, oldUsername, allowedProfiles, maxUserLimit, hargaPerBulan, waktuTungguNilai, waktuTungguSatuan } = req.body; 
-    if (oldUsername && oldUsername !== username) delete accounts.customers[oldUsername]; 
-    let finalExpired = expiredDate ? expiredDate : "Unlimited"; 
+    const { token, username, password, email, allowedUsers, expiredDate, oldUsername, allowedProfiles, maxUserLimit, hargaPerBulan, waktuTungguNilai, waktuTungguSatuan } = req.body; 
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    const cleanUser = String(username || '').trim();
+    const cleanPass = String(password || '').trim();
+    if (!cleanUser || !cleanPass) return res.json({ success: false, message: 'Username dan password customer wajib diisi!' });
+
+    if (oldUsername && oldUsername !== cleanUser) delete accounts.customers[oldUsername]; 
+    let finalExpired = "Unlimited";
+    if (expiredDate && String(expiredDate).trim() && expiredDate !== "Unlimited") {
+        const parsedExp = parseExpiredDate(expiredDate);
+        finalExpired = parsedExp ? parsedExp.toISOString() : "Unlimited";
+    }
     
     let processedRules = [];
     if (allowedUsers) {
-        if (Array.isArray(allowedUsers)) { processedRules = allowedUsers.map(s => String(s).trim()); } 
+        if (Array.isArray(allowedUsers)) { processedRules = allowedUsers.map(s => String(s).trim()).filter(Boolean); } 
         else { processedRules = String(allowedUsers).split(',').map(s => String(s).trim()).filter(s => s.length > 0); }
     }
 
-    accounts.customers[username] = { password, email: email || "", allowedUsers: processedRules, expiredDate: finalExpired, allowedProfiles: allowedProfiles ? String(allowedProfiles).split(',').map(s=>s.trim()) : ['default'], maxUserLimit: maxUserLimit ? parseInt(maxUserLimit) : 5, hargaPerBulan: hargaPerBulan ? parseInt(hargaPerBulan) : 0, waktuTungguNilai: waktuTungguNilai || "60", waktuTungguSatuan: waktuTungguSatuan || "menit" }; 
+    accounts.customers[cleanUser] = { password: cleanPass, email: email || "", allowedUsers: processedRules, expiredDate: finalExpired, allowedProfiles: allowedProfiles ? String(allowedProfiles).split(',').map(s=>s.trim()).filter(Boolean) : ['default'], maxUserLimit: maxUserLimit ? parseInt(maxUserLimit) : 5, hargaPerBulan: hargaPerBulan ? parseInt(hargaPerBulan) : 0, waktuTungguNilai: waktuTungguNilai || "60", waktuTungguSatuan: waktuTungguSatuan || "menit" }; 
     saveAccounts(); 
     
-    writeSystemLog("ADMIN-MANAGE-CUSTOMER", "CUSTOMER-SAVED-OR-UPDATED", { customer_username: username, max_limit: maxUserLimit, penanda: processedRules });
-    res.json({ success: true }); 
+    writeSystemLog("ADMIN-MANAGE-CUSTOMER", "CUSTOMER-SAVED-OR-UPDATED", { customer_username: cleanUser, max_limit: maxUserLimit, penanda: processedRules, expiredDate: finalExpired });
+    res.json({ success: true, message: `Data customer "${cleanUser}" berhasil disimpan.` }); 
 });
 
 app.post('/api/admin/delete-user', (req, res) => {
-    const { username } = req.body;
+    const { token, username } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
     if (!username || !accounts.customers[username]) {
         return res.json({ success: false, message: 'Gagal! Data customer tidak ditemukan di database.' });
     }
@@ -608,7 +729,7 @@ app.post('/api/admin/delete-user', (req, res) => {
         jumlah_voucher_ikut_dibersihkan: voucherMilikCustomer.length + voucherPendingMilikCustomer.length,
         daftar_nama_voucher: [
             ...voucherMilikCustomer.map(v => v.name),
-            ...voucherPendingMilikCustomer.map(vp => pv.name)
+            ...voucherPendingMilikCustomer.map(vp => vp.name)
         ]
     });
 
@@ -621,6 +742,8 @@ app.post('/api/admin/delete-user', (req, res) => {
 // ================= ENDPOINT KICK DINAMIS =================
 app.post('/api/admin/kick-single-device', (req, res) => { 
     const { token, key } = req.body; 
+    const session = accounts.tokens[token];
+    if (!session) return res.status(403).json({ success: false, message: 'Akses ditolak!' });
     const targetDevice = db.devices[key]; 
     if (targetDevice && targetDevice.username) { 
         executionQueue.push({ action: 'kick', name: targetDevice.username, reason: 'MANUAL-WEB' }); 
@@ -648,15 +771,25 @@ app.post('/api/data/monitor/disconnect', (req, res) => {
     return res.status(400).json({ success: false, message: "Gagal! Username tidak valid." });
 });
 
-app.post('/api/admin/get-users', (req, res) => res.json(accounts.customers));
+app.post('/api/admin/get-users', (req, res) => {
+    const session = accounts.tokens[req.body.token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    res.json(accounts.customers);
+});
 app.post('/api/admin/get-mac-history', (req, res) => { const { token } = req.body; if (!token || !accounts.tokens[token] || accounts.tokens[token].role !== 'admin') return res.status(403).json({ success: false }); res.json({ success: true, history: Object.values(macHistory) }); });
-app.post('/api/admin/delete-single-device', (req, res) => { delete db.devices[req.body.key]; queueSaveDb(); res.json({ success: true, message: "Card dibersihkan!" }); });
-app.post('/api/auth/status', (req, res) => { const session = accounts.tokens[req.body.token]; if (!session) return res.status(401).json({ role: 'guest' }); if (session.role === 'admin') return res.json({ role: 'admin', username: 'admin' }); const uData = accounts.customers[session.username]; let isExpired = false; if (uData && uData.expiredDate && uData.expiredDate !== "Unlimited") { isExpired = dapatkanWaktuWIB() > new Date(uData.expiredDate); } return res.json({ role: 'customer', username: session.username, ...uData, status: isExpired ? 'expired' : 'active' }); });
+app.post('/api/admin/delete-single-device', (req, res) => {
+    const { token, key } = req.body;
+    const session = accounts.tokens[token];
+    if (!session) return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    delete db.devices[key]; queueSaveDb(); res.json({ success: true, message: "Card dibersihkan!" });
+});
+app.post('/api/auth/status', (req, res) => { const session = accounts.tokens[req.body.token]; if (!session) return res.status(401).json({ role: 'guest' }); if (session.role === 'admin') return res.json({ role: 'admin', username: 'admin' }); const uData = accounts.customers[session.username]; if (!uData) return res.status(401).json({ role: 'guest' }); const isExpired = cekApakahCustomerExpired(session.username); return res.json({ role: 'customer', username: session.username, ...uData, status: isExpired ? 'expired' : 'active' }); });
 
 app.post('/api/auth/update-password', (req, res) => {
     const { token, oldPassword, newPassword } = req.body;
     const session = accounts.tokens[token];
     if (!session) return res.status(403).json({ success: false, message: 'Sesi kedaluwarsa!' });
+    if (!newPassword || String(newPassword).trim().length < 2) return res.status(400).json({ success: false, message: 'Password baru minimal 2 karakter.' });
 
     if (session.role === 'admin') {
         if (accounts.adminAuth.password !== oldPassword) return res.status(403).json({ success: false, message: 'Password lama Admin salah!' });
@@ -672,10 +805,48 @@ app.post('/api/auth/update-password', (req, res) => {
 });
 
 app.post('/api/auth/login', (req, res) => { 
-    const { username, password } = req.body; const secureToken = crypto.randomBytes(32).toString('hex'); 
-    if (username === 'admin' && password === accounts.adminAuth.password) { accounts.tokens[secureToken] = { role: 'admin', username: 'admin' }; return res.json({ success: true, role: 'admin', token: secureToken }); } 
-    if (accounts.customers[username] && accounts.customers[username].password === password) { accounts.tokens[secureToken] = { role: 'customer', username }; return res.json({ success: true, role: 'customer', token: secureToken }); } 
-    res.status(401).json({ success: false }); 
+    const username = String(req.body.username || '').trim();
+    const password = String(req.body.password || '').trim();
+    if (!username || !password) return res.status(400).json({ success: false, message: 'Username dan password wajib diisi.' });
+    const secureToken = crypto.randomBytes(32).toString('hex'); 
+    const tokenKeys = Object.keys(accounts.tokens);
+    if (tokenKeys.length > 100) {
+        tokenKeys.slice(0, tokenKeys.length - 100).forEach(k => delete accounts.tokens[k]);
+    }
+    if (username === 'admin' && password === accounts.adminAuth.password) {
+        accounts.tokens[secureToken] = { role: 'admin', username: 'admin' };
+        saveAccounts();
+        return res.json({ success: true, role: 'admin', token: secureToken });
+    } 
+    if (accounts.customers[username] && accounts.customers[username].password === password) {
+        accounts.tokens[secureToken] = { role: 'customer', username };
+        saveAccounts();
+        return res.json({ success: true, role: 'customer', token: secureToken });
+    } 
+    res.status(401).json({ success: false, message: 'Username atau password salah!' }); 
+});
+
+// ================= WEB LOG STREAM LITE =================
+app.post('/api/log/read-stream', (req, res) => {
+    try {
+        const session = accounts.tokens[req.body.token];
+        if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+        if (!fs.existsSync(SYSTEM_LOG_FILE)) return res.json({ success: true, logs: "Belum ada log." });
+
+        const stat = fs.statSync(SYSTEM_LOG_FILE); const fileSize = stat.size;
+        const maxBytesToRead = 50 * 1024; const bytesToRead = Math.min(fileSize, maxBytesToRead);
+        const startPosition = fileSize - bytesToRead;
+
+        const buffer = Buffer.alloc(bytesToRead); const fileDescriptor = fs.openSync(SYSTEM_LOG_FILE, 'r');
+        fs.readSync(fileDescriptor, buffer, 0, bytesToRead, startPosition); fs.closeSync(fileDescriptor);
+
+        let logPotongan = buffer.toString('utf8');
+        if (startPosition > 0) {
+            const indexBarisPertama = logPotongan.indexOf('\n');
+            if (indexBarisPertama !== -1) logPotongan = "[... Log Lama Dipotong ...]\n" + logPotongan.substring(indexBarisPertama + 1);
+        }
+        res.json({ success: true, logs: logPotongan });
+    } catch (e) { res.json({ success: false, message: e.message }); }
 });
 
 app.listen(PORT, '0.0.0.0', () => console.log(`Hesya Secure Engine running on port ${PORT}`));

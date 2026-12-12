@@ -20,7 +20,7 @@ const TOPICS = {
     "TELEMETRY": 62960     // LOG TELEMETRY MIKROTIK (LOGIN/LOGOUT GAWAI) AKTIF KEMBALI 100%
 };
 
-const DATA_DIR = path.join('/app', 'data');
+const DATA_DIR = path.join(__dirname, 'data');
 const SYSTEM_LOG_FILE = path.join(DATA_DIR, 'api_debug.log');
 
 function kirimKeTelegram(topicKey, textMessage) {
