@@ -238,7 +238,8 @@
         html.dark .hover\:bg-white:hover, html.dark .hover\:bg-white\/60:hover, html.dark .hover\:bg-white\/70:hover { background-color: rgba(51, 65, 85, 0.72) !important; }
         html.dark .border-white, html.dark .border-white\/90, html.dark .border-slate-200, html.dark .border-slate-200\/90, html.dark .border-slate-900\/8, html.dark .border-slate-900\/10 { border-color: rgba(255, 255, 255, 0.12) !important; }
         html.dark .divide-slate-900\/8 > :not([hidden]) ~ :not([hidden]), html.dark .divide-slate-900\/5 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(255, 255, 255, 0.08) !important; }
-        html.dark .bg-slate-900\/5 { background-color: rgba(255, 255, 255, 0.06) !important; }
+        html.dark .bg-slate-900\/5, html.dark .bg-slate-900\/\[0\.035\] { background-color: rgba(255, 255, 255, 0.05) !important; }
+        html.dark .border-slate-300\/75, html.dark .border-slate-300\/80 { border-color: rgba(255, 255, 255, 0.14) !important; }
         html.dark .has-\[\:checked\]\:bg-white:has(:checked) { background-color: rgba(51, 65, 85, 0.90) !important; color: #F8FAFC !important; }
 
         /* Active Nav States (Unified Top Bar & Mobile Floating Dock) */
@@ -270,6 +271,9 @@
         .tabular-nums {
             font-variant-numeric: tabular-nums;
         }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
         ::-webkit-scrollbar { width: 7px; height: 7px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -365,6 +369,20 @@
                     Masuk ke Panel
                 </button>
             </form>
+
+            <div class="my-4 flex items-center gap-3">
+                <span class="flex-1 h-px bg-slate-900/10 dark:bg-white/10"></span>
+                <span class="text-[11px] font-medium text-slate-400">atau</span>
+                <span class="flex-1 h-px bg-slate-900/10 dark:bg-white/10"></span>
+            </div>
+
+            <button type="button" id="btnPasskeyLogin" onclick="loginWithPasskey()" class="w-full bg-white/80 hover:bg-white text-slate-800 border border-slate-300/80 font-semibold py-2.5 px-4 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-60 disabled:cursor-not-allowed">
+                <i class="fa-solid fa-fingerprint text-blue-600 text-base"></i>
+                <span>Masuk dengan Passkey</span>
+            </button>
+            <p id="passkeySupportHint" class="text-[11px] text-slate-500 text-center mt-2 leading-relaxed">
+                Gunakan sidik jari, Face ID, atau kunci PIN perangkat.
+            </p>
         </div>
     </div>
 
@@ -390,6 +408,9 @@
                 </div>
                 <button type="button" onclick="toggleThemeMode()" class="w-full bg-white/75 border border-white/90 text-slate-800 hover:bg-white font-semibold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs">
                     <i class="theme-toggle-icon fa-solid fa-moon"></i> <span id="lblThemeMenuText">Aktifkan Dark Mode</span>
+                </button>
+                <button type="button" onclick="openPasskeyManagerModal(); hideEl('settingsPanelModal');" class="w-full bg-blue-600/12 hover:bg-blue-600 hover:text-white text-blue-700 border border-blue-500/25 font-semibold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs">
+                    <i class="fa-solid fa-fingerprint"></i> Kelola Passkey Login Cepat
                 </button>
                 <button type="button" onclick="openChangePasswordModal(); hideEl('settingsPanelModal');" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs">
                     <i class="fa-solid fa-key"></i> Ubah Password Web Panel
@@ -442,6 +463,49 @@
                     <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs">Simpan Password</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL KELOLA PASSKEY -->
+    <div id="passkeyManagerModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('passkeyManagerModal')">
+        <div class="liquid-glass-strong w-full max-w-md rounded-[24px] overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 border-b border-slate-900/10 flex justify-between items-center">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-blue-600/12 border border-blue-500/25 text-blue-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-fingerprint text-sm"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-sm text-slate-900">Passkey Login Cepat</h3>
+                        <p class="text-[11px] text-slate-500">Sidik jari, Face ID, Windows Hello, atau PIN</p>
+                    </div>
+                </div>
+                <button type="button" onclick="hideEl('passkeyManagerModal')" class="w-8 h-8 rounded-xl text-slate-500 hover:bg-white/70 flex items-center justify-center transition-colors"><i class="fa-solid fa-xmark text-sm"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div id="passkeyInsecureNotice" class="hidden rounded-xl bg-amber-500/12 border border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-800 leading-relaxed">
+                    Passkey memerlukan akses melalui <strong>HTTPS</strong> atau <strong>localhost</strong>. Saat ini halaman dibuka melalui HTTP non-lokal sehingga browser menonaktifkan fitur Passkey.
+                </div>
+
+                <div class="space-y-2">
+                    <label for="passkeyLabelInput" class="block text-xs font-semibold text-slate-700">Daftarkan Perangkat Ini</label>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="passkeyLabelInput" maxlength="40" placeholder="cth: HP Android / Laptop Chrome" class="liquid-input flex-1 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                        <button type="button" id="btnRegisterPasskey" onclick="registerNewPasskey()" class="px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs disabled:opacity-50">
+                            <i class="fa-solid fa-plus mr-1"></i>Daftarkan
+                        </button>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-900/10 pt-3.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-700">Passkey Terdaftar</span>
+                        <span id="passkeyCountLabel" class="text-[11px] font-mono text-slate-500 tabular-nums">0 Perangkat</span>
+                    </div>
+                    <div id="passkeyListContainer" class="space-y-2 max-h-60 overflow-y-auto pr-0.5">
+                        <div class="text-xs text-slate-400 py-4 text-center">Memuat daftar Passkey...</div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -755,7 +819,13 @@
                             <div class="flex items-start justify-between gap-2">
                                 <div>
                                     <span class="text-xs text-slate-500 block">Penggunaan CPU</span>
-                                    <span id="hostCpuPercent" class="font-mono font-bold text-2xl text-slate-900 tabular-nums mt-0.5 block">0.0%</span>
+                                    <div class="flex items-baseline gap-2 mt-0.5">
+                                        <span id="hostCpuPercent" class="font-mono font-bold text-2xl text-slate-900 tabular-nums">0.0%</span>
+                                        <span id="hostCpuTempChip" title="Suhu prosesor Debian 13" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold text-slate-500 bg-slate-500/10 border border-slate-400/20 tabular-nums">
+                                            <i class="fa-solid fa-temperature-half text-[10px]"></i>
+                                            <span id="hostCpuTemp">--°C</span>
+                                        </span>
+                                    </div>
                                 </div>
                                 <div class="w-9 h-9 rounded-xl bg-blue-500/12 border border-blue-500/20 text-blue-600 flex items-center justify-center shrink-0">
                                     <i class="fa-solid fa-microchip text-xs"></i>
@@ -766,6 +836,7 @@
                             </div>
                             <div class="text-[11px] text-slate-500 flex items-center justify-between gap-2 tabular-nums">
                                 <span id="hostCpuCores" class="font-mono font-medium text-slate-700">- Core</span>
+                                <span id="hostCpuTempSource" class="font-mono text-slate-400 truncate hidden sm:inline">Sensor: -</span>
                                 <span id="hostCpuLoad" class="font-mono truncate">Load: -</span>
                             </div>
                         </div>
@@ -822,6 +893,10 @@
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-4 text-xs tabular-nums shrink-0">
+                                <div>
+                                    <span class="block text-[11px] text-slate-500">Suhu CPU</span>
+                                    <span id="cpuPowerTemp" class="font-mono font-semibold text-slate-700">--°C</span>
+                                </div>
                                 <div>
                                     <span class="block text-[11px] text-slate-500">Frekuensi Aktif</span>
                                     <span id="cpuPowerCurFreq" class="font-mono font-semibold text-slate-900">- MHz</span>
@@ -1341,93 +1416,161 @@
                     </div>
                 </div>
 
-                <!-- TAB 4: TERMINAL REMOTE DEBIAN 13 (ADMIN ONLY) -->
-                <div id="content-terminal" class="tab-content hidden space-y-3.5">
-                    <div class="liquid-glass rounded-[24px] p-4 sm:p-5 space-y-3.5">
-                        <!-- Terminal Header -->
-                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-900/8 pb-3.5">
+                <!-- TAB 4: TERMINAL REMOTE & SSH CEPAT (ADMIN ONLY) -->
+                <div id="content-terminal" class="tab-content hidden space-y-3">
+                    <div class="liquid-glass rounded-[24px] p-3.5 sm:p-4 space-y-3">
+                        <!-- Top Header Bar -->
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                             <div class="flex items-center gap-3 min-w-0">
-                                <div class="w-10 h-10 rounded-2xl bg-slate-900 text-emerald-400 border border-slate-700 flex items-center justify-center shrink-0 shadow-xs">
-                                    <i class="fa-solid fa-terminal text-sm"></i>
+                                <div class="w-9 h-9 rounded-xl bg-slate-900 text-sky-400 border border-slate-700/90 flex items-center justify-center shrink-0 shadow-xs">
+                                    <i class="fa-solid fa-terminal text-xs"></i>
                                 </div>
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <h3 class="text-sm font-bold text-slate-900">Terminal Remote Debian 13</h3>
+                                        <h3 class="text-sm font-bold text-slate-900">Terminal Remote &amp; SSH</h3>
+                                        <span id="terminalStatusDot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
                                         <span id="terminalStatusBadge" class="text-[11px] font-mono font-semibold text-slate-500">Siap Menghubungkan</span>
                                     </div>
-                                    <p id="terminalHostTargetLabel" class="text-xs text-slate-500 mt-0.5 truncate">Akses shell langsung tanpa ZeroTier atau SSH eksternal</p>
+                                    <p id="terminalHostTargetLabel" class="text-[11px] font-mono text-slate-500 mt-0.5 truncate">Host Debian 13 · Akses langsung tanpa ZeroTier</p>
                                 </div>
                             </div>
 
-                            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                                <div class="inline-flex items-center rounded-xl bg-white/75 border border-white/90 overflow-hidden shadow-xs">
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="adjustTerminalFont(-1)" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 hover:bg-white" title="Perkecil Font Terminal">A-</button>
-                                    <span id="terminalFontSizeLabel" class="px-2 text-[11px] font-mono text-slate-500 border-x border-slate-900/10">13px</span>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="adjustTerminalFont(1)" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 hover:bg-white" title="Perbesar Font Terminal">A+</button>
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <button type="button" onmousedown="event.preventDefault()" onclick="connectLocalHostTerminal()" class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white/80 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs" title="Masuk ke Shell Host Debian 13 Lokal">
+                                    <i class="fa-solid fa-server mr-1 text-blue-600"></i>Host Lokal
+                                </button>
+                                <div class="inline-flex items-center rounded-xl bg-white/80 border border-white/90 overflow-hidden shadow-xs">
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="adjustTerminalFont(-1)" class="px-2 py-1.5 text-xs font-mono font-semibold text-slate-700 hover:bg-white" title="Perkecil Font Terminal">A-</button>
+                                    <span id="terminalFontSizeLabel" class="px-1.5 text-[11px] font-mono text-slate-500 border-x border-slate-900/10">13px</span>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="adjustTerminalFont(1)" class="px-2 py-1.5 text-xs font-mono font-semibold text-slate-700 hover:bg-white" title="Perbesar Font Terminal">A+</button>
                                 </div>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="clearTerminalScreen()" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs">
-                                    <i class="fa-solid fa-eraser mr-1"></i>Bersihkan
+                                <button type="button" onmousedown="event.preventDefault()" onclick="clearTerminalScreen()" class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white/80 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs" title="Bersihkan Layar Terminal">
+                                    <i class="fa-solid fa-eraser mr-1"></i>Clear
                                 </button>
                                 <button type="button" id="btnReconnectTerminal" onmousedown="event.preventDefault()" onclick="connectRemoteTerminal(true)" class="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
-                                    <i class="fa-solid fa-plug-circle-bolt mr-1"></i>Hubungkan Ulang
+                                    <i class="fa-solid fa-plug-circle-bolt mr-1"></i>Hubungkan
                                 </button>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="disconnectRemoteTerminal(true)" class="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-500/12 border border-red-500/25 rounded-xl hover:bg-red-600 hover:text-white transition-colors whitespace-nowrap">
-                                    <i class="fa-solid fa-power-off mr-1"></i>Putuskan
+                                <button type="button" onmousedown="event.preventDefault()" onclick="disconnectRemoteTerminal(true)" class="px-2.5 py-1.5 text-xs font-semibold text-red-700 bg-red-500/12 border border-red-500/25 rounded-xl hover:bg-red-600 hover:text-white transition-colors whitespace-nowrap" title="Putuskan Sesi">
+                                    <i class="fa-solid fa-power-off"></i>
                                 </button>
                             </div>
                         </div>
 
-                        <!-- Quick Control Keys & Shortcuts Toolbar (Nano, Ctrl+X, Y, N, Arrows, Sticky CTRL) -->
-                        <div class="space-y-2">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <button type="button" id="btnStickyCtrl" onmousedown="event.preventDefault()" onclick="toggleStickyCtrl()" class="px-2.5 py-1.5 text-xs font-mono font-bold text-slate-700 bg-white/80 border border-slate-300/80 rounded-xl hover:bg-white transition-colors shadow-xs" title="Tekan lalu ketik huruf di keyboard HP untuk kirim Ctrl+huruf">CTRL</button>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x18')" class="px-2.5 py-1.5 text-xs font-mono font-bold text-amber-800 bg-amber-500/15 border border-amber-500/30 rounded-xl hover:bg-amber-500 hover:text-white transition-colors" title="Keluar Nano / Exit (Ctrl+X)">Ctrl+X</button>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x0f')" class="px-2.5 py-1.5 text-xs font-mono font-bold text-emerald-700 bg-emerald-500/12 border border-emerald-500/25 rounded-xl hover:bg-emerald-600 hover:text-white transition-colors" title="Simpan File di Nano (Ctrl+O)">Ctrl+O</button>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x03')" class="px-2.5 py-1.5 text-xs font-mono font-bold text-red-700 bg-red-500/12 border border-red-500/25 rounded-xl hover:bg-red-600 hover:text-white transition-colors" title="Hentikan Proses (Ctrl+C)">Ctrl+C</button>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1a')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Jeda Proses (Ctrl+Z)">Ctrl+Z</button>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x04')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="End of File / Tutup Shell (Ctrl+D)">Ctrl+D</button>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x0c')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Bersihkan Layar (Ctrl+L)">Ctrl+L</button>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x17')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Cari di Nano (Ctrl+W)">Ctrl+W</button>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x0b')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Potong Baris di Nano (Ctrl+K)">Ctrl+K</button>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x15')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Tempel Baris di Nano (Ctrl+U)">Ctrl+U</button>
-                            </div>
-
+                        <!-- Akses Cepat SSH Strip -->
+                        <div id="sshQuickAccessBar" class="rounded-2xl bg-slate-900/[0.035] border border-slate-900/8 px-3 py-2.5 space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('y')" class="px-3 py-1.5 text-xs font-mono font-bold text-emerald-700 bg-emerald-500/12 border border-emerald-500/30 rounded-xl hover:bg-emerald-600 hover:text-white transition-colors" title="Kirim huruf Y (Yes)">Y</button>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('n')" class="px-3 py-1.5 text-xs font-mono font-bold text-red-700 bg-red-500/12 border border-red-500/30 rounded-xl hover:bg-red-600 hover:text-white transition-colors" title="Kirim huruf N (No)">N</button>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\r')" class="px-3 py-1.5 text-xs font-mono font-bold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-xl hover:bg-blue-600 hover:text-white transition-colors" title="Tombol Enter">Enter ↵</button>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\t')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Auto-complete Tab">Tab ⇥</button>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Tombol Escape">Esc</button>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[A')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Panah Atas (Riwayat Perintah)">↑</button>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[B')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Panah Bawah">↓</button>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[D')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Panah Kiri">←</button>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[C')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs" title="Panah Kanan">→</button>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('/')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs">/</button>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('|')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs">|</button>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('-')" class="px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors shadow-xs">-</button>
+                                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                    <span class="text-[11px] font-semibold text-slate-600 mr-1 flex items-center gap-1 shrink-0">
+                                        <i class="fa-solid fa-bolt text-amber-500"></i>Akses Cepat SSH:
+                                    </span>
+                                    <div id="sshProfileChips" class="flex flex-wrap items-center gap-1.5">
+                                        <span class="text-[11px] text-slate-400">Memuat profil SSH...</span>
+                                    </div>
                                 </div>
+                                <button type="button" id="btnToggleAddSsh" onclick="toggleAddSshForm()" class="px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-xl hover:bg-blue-600 hover:text-white transition-colors whitespace-nowrap shrink-0">
+                                    <i class="fa-solid fa-plus mr-1"></i>Tambah SSH
+                                </button>
+                            </div>
 
-                                <div class="flex items-center gap-1.5 w-full sm:w-auto">
-                                    <select id="terminalSnippetSelect" class="liquid-input flex-1 sm:w-56 rounded-xl px-2.5 py-1.5 text-xs font-mono outline-none">
-                                        <option value="">-- Perintah Cepat Debian --</option>
-                                        <option value="uname -a && cat /etc/os-release">Cek Versi Debian & Kernel</option>
-                                        <option value="docker ps -a">docker ps -a</option>
-                                        <option value="df -h && free -h">df -h &amp;&amp; free -h</option>
-                                        <option value="top">Monitor Proses (top)</option>
-                                        <option value="cpupower frequency-info">cpupower frequency-info</option>
-                                        <option value="crontab -l">crontab -l</option>
-                                        <option value="nano ">nano (edit file...)</option>
-                                        <option value="sudo apt update">sudo apt update</option>
-                                    </select>
-                                    <button type="button" onmousedown="event.preventDefault()" onclick="insertTerminalSnippet()" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/80 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs">Sisipkan</button>
+                            <!-- Inline Add SSH Profile Form -->
+                            <div id="addSshProfileForm" class="hidden pt-2 border-t border-slate-900/8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 items-end">
+                                <div class="lg:col-span-3">
+                                    <label for="sshInputLabel" class="block text-[10px] font-semibold text-slate-500 mb-1">Label Server (Opsional)</label>
+                                    <input type="text" id="sshInputLabel" placeholder="cth: Router Utama / Node" class="liquid-input w-full rounded-xl px-2.5 py-1.5 text-xs outline-none">
+                                </div>
+                                <div class="lg:col-span-2">
+                                    <label for="sshInputUser" class="block text-[10px] font-semibold text-slate-500 mb-1">Username SSH</label>
+                                    <input type="text" id="sshInputUser" placeholder="Superadmin" class="liquid-input w-full rounded-xl px-2.5 py-1.5 text-xs font-mono outline-none">
+                                </div>
+                                <div class="lg:col-span-3">
+                                    <label for="sshInputHost" class="block text-[10px] font-semibold text-slate-500 mb-1">IP / Hostname</label>
+                                    <input type="text" id="sshInputHost" placeholder="129.14.12.1" class="liquid-input w-full rounded-xl px-2.5 py-1.5 text-xs font-mono outline-none">
+                                </div>
+                                <div class="lg:col-span-1">
+                                    <label for="sshInputPort" class="block text-[10px] font-semibold text-slate-500 mb-1">Port</label>
+                                    <input type="number" id="sshInputPort" value="22" min="1" max="65535" class="liquid-input w-full rounded-xl px-2.5 py-1.5 text-xs font-mono outline-none tabular-nums">
+                                </div>
+                                <div class="sm:col-span-2 lg:col-span-3 flex items-center justify-end gap-1.5">
+                                    <button type="button" onclick="toggleAddSshForm(false)" class="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-white/75 border border-slate-300/70 rounded-xl hover:bg-white transition-colors">Batal</button>
+                                    <button type="button" onclick="saveSshProfile(false)" class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white/90 border border-slate-300/80 rounded-xl hover:bg-white transition-colors">Simpan</button>
+                                    <button type="button" id="btnSaveAndConnectSsh" onclick="saveSshProfile(true)" class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
+                                        <i class="fa-solid fa-play mr-1 text-[10px]"></i>Simpan &amp; Masuk
+                                    </button>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Interactive xterm.js Canvas -->
-                        <div class="rounded-[20px] bg-[#0B1120] border border-slate-800/90 shadow-inner overflow-hidden">
-                            <div id="terminalViewport" class="w-full h-[55vh] min-h-[360px] sm:h-[62vh] p-2"></div>
+                        <!-- Unified Modern Dark Terminal Frame + Attached Dock -->
+                        <div class="rounded-[20px] bg-[#0B1120] border border-slate-800/95 shadow-lg overflow-hidden">
+                            <!-- Slim Terminal Chrome Titlebar -->
+                            <div class="flex items-center justify-between gap-2 px-3.5 py-2 bg-[#0F172A] border-b border-slate-800/90">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500/85"></span>
+                                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400/85"></span>
+                                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/85"></span>
+                                    </div>
+                                    <span id="terminalWindowTitle" class="text-[11px] font-mono text-slate-300 truncate ml-1">debian13-host:~</span>
+                                </div>
+                                <span id="terminalEngineMeta" class="text-[10px] font-mono text-slate-400 shrink-0">Interactive PTY</span>
+                            </div>
+
+                            <!-- xterm.js Canvas -->
+                            <div id="terminalViewport" class="w-full h-[52vh] min-h-[340px] sm:h-[58vh] px-2.5 py-2"></div>
+
+                            <!-- Attached Compact Dark Accessory Key Dock -->
+                            <div class="bg-[#0F172A]/95 border-t border-slate-800/90 px-2.5 py-2 space-y-2">
+                                <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                                    <button type="button" id="btnStickyCtrl" onmousedown="event.preventDefault()" onclick="toggleStickyCtrl()" class="px-2.5 py-1.5 text-[11px] font-mono font-bold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors shrink-0" title="Tekan lalu ketik huruf untuk Ctrl+huruf">CTRL</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x18')" class="px-2.5 py-1.5 text-[11px] font-mono font-bold text-amber-300 bg-amber-500/15 border border-amber-500/35 rounded-lg hover:bg-amber-500 hover:text-slate-950 transition-colors shrink-0" title="Keluar Nano (Ctrl+X)">Ctrl+X</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x0f')" class="px-2.5 py-1.5 text-[11px] font-mono font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 rounded-lg hover:bg-emerald-500 hover:text-slate-950 transition-colors shrink-0" title="Simpan Nano (Ctrl+O)">Ctrl+O</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x03')" class="px-2.5 py-1.5 text-[11px] font-mono font-bold text-rose-300 bg-rose-500/15 border border-rose-500/35 rounded-lg hover:bg-rose-500 hover:text-white transition-colors shrink-0" title="Hentikan Proses (Ctrl+C)">Ctrl+C</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1a')" class="px-2 py-1.5 text-[11px] font-mono font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors shrink-0" title="Suspend (Ctrl+Z)">Ctrl+Z</button>
+                                    <span class="h-4 w-px bg-slate-700/80 shrink-0 mx-0.5"></span>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('y')" class="px-2.5 py-1.5 text-[11px] font-mono font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 rounded-lg hover:bg-emerald-500 hover:text-slate-950 transition-colors shrink-0" title="Kirim Y">Y</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('n')" class="px-2.5 py-1.5 text-[11px] font-mono font-bold text-rose-300 bg-rose-500/15 border border-rose-500/35 rounded-lg hover:bg-rose-500 hover:text-white transition-colors shrink-0" title="Kirim N">N</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\r')" class="px-2.5 py-1.5 text-[11px] font-mono font-bold text-sky-300 bg-sky-500/15 border border-sky-500/35 rounded-lg hover:bg-sky-500 hover:text-slate-950 transition-colors shrink-0" title="Enter">Enter ↵</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\t')" class="px-2.5 py-1.5 text-[11px] font-mono font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors shrink-0" title="Tab">Tab</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b')" class="px-2 py-1.5 text-[11px] font-mono font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors shrink-0" title="Esc">Esc</button>
+                                    <span class="h-4 w-px bg-slate-700/80 shrink-0 mx-0.5"></span>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[D')" class="px-2 py-1.5 text-[11px] font-mono font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors shrink-0" title="Kiri">←</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[A')" class="px-2 py-1.5 text-[11px] font-mono font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors shrink-0" title="Atas">↑</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[B')" class="px-2 py-1.5 text-[11px] font-mono font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors shrink-0" title="Bawah">↓</button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x1b[C')" class="px-2 py-1.5 text-[11px] font-mono font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors shrink-0" title="Kanan">→</button>
+                                    <button type="button" id="btnToggleTerminalExtra" onmousedown="event.preventDefault()" onclick="toggleTerminalExtraKeys()" class="ml-auto px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 bg-slate-800/90 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors shrink-0">
+                                        <i class="fa-solid fa-sliders mr-1 text-[10px]"></i>Ekstra
+                                    </button>
+                                </div>
+
+                                <!-- Expandable Extra Keys & Quick Snippets -->
+                                <div id="terminalExtraKeysPanel" class="hidden pt-2 border-t border-slate-800/90 flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x04')" class="px-2 py-1 text-[11px] font-mono text-slate-200 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700" title="EOF / Exit (Ctrl+D)">Ctrl+D</button>
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x0c')" class="px-2 py-1 text-[11px] font-mono text-slate-200 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700" title="Clear Screen (Ctrl+L)">Ctrl+L</button>
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x17')" class="px-2 py-1 text-[11px] font-mono text-slate-200 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700" title="Cari di Nano (Ctrl+W)">Ctrl+W</button>
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x0b')" class="px-2 py-1 text-[11px] font-mono text-slate-200 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700" title="Cut Baris Nano (Ctrl+K)">Ctrl+K</button>
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('\x15')" class="px-2 py-1 text-[11px] font-mono text-slate-200 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700" title="Paste Nano (Ctrl+U)">Ctrl+U</button>
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('/')" class="px-2 py-1 text-[11px] font-mono text-slate-200 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700">/</button>
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('|')" class="px-2 py-1 text-[11px] font-mono text-slate-200 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700">|</button>
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('-')" class="px-2 py-1 text-[11px] font-mono text-slate-200 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700">-</button>
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="sendTerminalBytes('~')" class="px-2 py-1 text-[11px] font-mono text-slate-200 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700">~</button>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 w-full sm:w-auto">
+                                        <select id="terminalSnippetSelect" class="flex-1 sm:w-52 rounded-lg px-2.5 py-1 text-[11px] font-mono bg-slate-900 text-slate-200 border border-slate-700 outline-none">
+                                            <option value="">-- Perintah Cepat Debian --</option>
+                                            <option value="uname -a && cat /etc/os-release">Cek Versi Debian &amp; Kernel</option>
+                                            <option value="docker ps -a">docker ps -a</option>
+                                            <option value="df -h && free -h">df -h &amp;&amp; free -h</option>
+                                            <option value="top">Monitor Proses (top)</option>
+                                            <option value="cpupower frequency-info">cpupower frequency-info</option>
+                                            <option value="crontab -l">crontab -l</option>
+                                            <option value="nano ">nano (edit file...)</option>
+                                            <option value="sudo apt update">sudo apt update</option>
+                                        </select>
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="insertTerminalSnippet()" class="px-2.5 py-1 text-[11px] font-semibold text-slate-200 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors whitespace-nowrap">Sisipkan</button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1822,6 +1965,286 @@
                 errBox.textContent = data.message || 'Gagal mengubah password.';
                 errBox.classList.remove('hidden');
             }
+        }
+
+        // ================= PASSKEY (WEBAUTHN) CLIENT ENGINE =================
+        function isPasskeyBrowserSupported() {
+            return Boolean(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
+        }
+
+        function bufferToBase64Url(buf) {
+            const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        }
+
+        function base64UrlToUint8Array(base64url) {
+            const padded = String(base64url || '').replace(/-/g, '+').replace(/_/g, '/');
+            const padLen = (4 - (padded.length % 4)) % 4;
+            const raw = atob(padded + '='.repeat(padLen));
+            const arr = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+            return arr;
+        }
+
+        function updatePasskeySupportHintUI() {
+            const hint = el('passkeySupportHint');
+            const btn = el('btnPasskeyLogin');
+            if (!hint) return;
+            if (!isPasskeyBrowserSupported()) {
+                hint.textContent = 'Passkey aktif otomatis jika dibuka via HTTPS atau localhost.';
+                if (btn) btn.title = 'Memerlukan HTTPS atau localhost';
+            } else {
+                hint.textContent = 'Gunakan sidik jari, Face ID, atau kunci PIN perangkat.';
+            }
+        }
+
+        async function loginWithPasskey() {
+            const errBox = el('loginErrorBox');
+            const errText = el('loginErrorText');
+            const btn = el('btnPasskeyLogin');
+            if (errBox) errBox.classList.add('hidden');
+
+            if (!isPasskeyBrowserSupported()) {
+                if (errText && errBox) {
+                    errText.textContent = 'Passkey memerlukan koneksi HTTPS atau localhost agar browser dapat mengakses sensor biometrik.';
+                    errBox.classList.remove('hidden');
+                }
+                return;
+            }
+
+            const prevHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-blue-600"></i><span>Menyiapkan Passkey...</span>';
+            }
+
+            try {
+                const optionalUsername = (el('loginUser')?.value || '').trim();
+                const { ok, data } = await apiPost('/api/auth/passkey/login/options', {
+                    username: optionalUsername || undefined
+                });
+                if (!ok || !data || !data.success || !data.options) {
+                    const msg = (data && data.message) || 'Passkey tidak tersedia di domain ini.';
+                    if (errText && errBox) {
+                        errText.textContent = msg;
+                        errBox.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                const opts = data.options;
+                const publicKey = {
+                    ...opts,
+                    challenge: base64UrlToUint8Array(opts.challenge),
+                    allowCredentials: Array.isArray(opts.allowCredentials)
+                        ? opts.allowCredentials.map(c => ({ ...c, id: base64UrlToUint8Array(c.id) }))
+                        : undefined
+                };
+
+                if (btn) btn.innerHTML = '<i class="fa-solid fa-fingerprint text-blue-600"></i><span>Konfirmasi di Perangkat...</span>';
+                const assertion = await navigator.credentials.get({ publicKey });
+                if (!assertion) throw new Error('Autentikasi dibatalkan.');
+
+                const responsePayload = {
+                    id: assertion.id,
+                    rawId: bufferToBase64Url(assertion.rawId),
+                    type: assertion.type,
+                    authenticatorAttachment: assertion.authenticatorAttachment || undefined,
+                    clientExtensionResults: typeof assertion.getClientExtensionResults === 'function' ? assertion.getClientExtensionResults() : {},
+                    response: {
+                        clientDataJSON: bufferToBase64Url(assertion.response.clientDataJSON),
+                        authenticatorData: bufferToBase64Url(assertion.response.authenticatorData),
+                        signature: bufferToBase64Url(assertion.response.signature),
+                        userHandle: assertion.response.userHandle ? bufferToBase64Url(assertion.response.userHandle) : undefined
+                    }
+                };
+
+                const verifyRes = await apiPost('/api/auth/passkey/login/verify', {
+                    challengeId: data.challengeId,
+                    response: responsePayload
+                });
+
+                if (verifyRes.ok && verifyRes.data && verifyRes.data.success && verifyRes.data.token) {
+                    localStorage.setItem('hs_secure_session_token', verifyRes.data.token);
+                    if (el('loginPass')) el('loginPass').value = '';
+                    showToast(`Selamat datang kembali, ${verifyRes.data.username || 'User'}!`, 'success');
+                    await verifyIP();
+                } else {
+                    const msg = (verifyRes.data && verifyRes.data.message) || 'Verifikasi Passkey gagal.';
+                    if (errText && errBox) {
+                        errText.textContent = msg;
+                        errBox.classList.remove('hidden');
+                    }
+                }
+            } catch (err) {
+                let msg = err && err.message ? err.message : 'Gagal login menggunakan Passkey.';
+                if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
+                    msg = 'Permintaan Passkey dibatalkan atau tidak selesai.';
+                }
+                if (errText && errBox) {
+                    errText.textContent = msg;
+                    errBox.classList.remove('hidden');
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = prevHtml || '<i class="fa-solid fa-fingerprint text-blue-600 text-base"></i><span>Masuk dengan Passkey</span>';
+                }
+            }
+        }
+
+        function openPasskeyManagerModal() {
+            const supported = isPasskeyBrowserSupported();
+            const notice = el('passkeyInsecureNotice');
+            const regBtn = el('btnRegisterPasskey');
+            if (notice) notice.classList.toggle('hidden', supported);
+            if (regBtn) regBtn.disabled = !supported;
+            if (el('passkeyLabelInput')) el('passkeyLabelInput').value = '';
+            showEl('passkeyManagerModal');
+            loadPasskeyList();
+        }
+
+        async function loadPasskeyList() {
+            const container = el('passkeyListContainer');
+            const countLabel = el('passkeyCountLabel');
+            if (!container) return;
+            try {
+                const { ok, data } = await apiPost('/api/auth/passkey/list', { token: getAuthToken() });
+                if (!ok || !data || !data.success) {
+                    container.innerHTML = '<div class="text-xs text-red-600 py-3 text-center">Gagal memuat daftar Passkey.</div>';
+                    return;
+                }
+                const list = Array.isArray(data.passkeys) ? data.passkeys : [];
+                if (countLabel) countLabel.textContent = `${list.length} Perangkat`;
+                if (list.length === 0) {
+                    container.innerHTML = '<div class="text-xs text-slate-400 py-5 text-center border border-dashed border-slate-300/70 rounded-xl">Belum ada Passkey terdaftar. Daftarkan perangkat ini di atas agar bisa login sekali sentuh.</div>';
+                    return;
+                }
+                container.innerHTML = list.map(pk => {
+                    const idEsc = escapeHtml(pk.id);
+                    const labelEsc = escapeHtml(pk.label || 'Passkey Perangkat');
+                    const createdText = pk.createdAt ? formatRelativeShort(pk.createdAt) : '-';
+                    const lastUsedText = pk.lastUsedAt ? formatRelativeShort(pk.lastUsedAt) : 'Belum pernah dipakai';
+                    return `
+                        <div class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-white/60 border border-slate-900/8">
+                            <div class="min-w-0">
+                                <div class="text-xs font-semibold text-slate-900 truncate flex items-center gap-1.5">
+                                    <i class="fa-solid fa-key text-blue-600 text-[11px] shrink-0"></i>
+                                    <span class="truncate">${labelEsc}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 mt-0.5 truncate tabular-nums">
+                                    ${escapeHtml(pk.rpId || '-')} · Daftar ${escapeHtml(createdText)} · Dipakai: ${escapeHtml(lastUsedText)}
+                                </div>
+                            </div>
+                            <button type="button" data-pkid="${idEsc}" data-pklabel="${labelEsc}" onclick="deletePasskeyItem(this.getAttribute('data-pkid'), this.getAttribute('data-pklabel'))" class="px-2.5 py-1 text-[11px] font-semibold text-red-700 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-600 hover:text-white transition-colors shrink-0">Hapus</button>
+                        </div>`;
+                }).join('');
+            } catch (e) {
+                container.innerHTML = '<div class="text-xs text-red-600 py-3 text-center">Gagal memuat Passkey.</div>';
+            }
+        }
+
+        async function registerNewPasskey() {
+            if (!isPasskeyBrowserSupported()) {
+                showToast('Passkey memerlukan HTTPS atau localhost.', 'error');
+                return;
+            }
+            const label = (el('passkeyLabelInput')?.value || '').trim() || 'Passkey Perangkat';
+            const btn = el('btnRegisterPasskey');
+            const prevHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Memproses...';
+            }
+
+            try {
+                const { ok, data } = await apiPost('/api/auth/passkey/register/options', {
+                    token: getAuthToken(),
+                    label
+                });
+                if (!ok || !data || !data.success || !data.options) {
+                    showToast((data && data.message) || 'Gagal memulai pendaftaran Passkey.', 'error');
+                    return;
+                }
+
+                const opts = data.options;
+                const publicKey = {
+                    ...opts,
+                    challenge: base64UrlToUint8Array(opts.challenge),
+                    user: {
+                        ...opts.user,
+                        id: base64UrlToUint8Array(opts.user.id)
+                    },
+                    excludeCredentials: Array.isArray(opts.excludeCredentials)
+                        ? opts.excludeCredentials.map(c => ({ ...c, id: base64UrlToUint8Array(c.id) }))
+                        : []
+                };
+
+                const cred = await navigator.credentials.create({ publicKey });
+                if (!cred) throw new Error('Pendaftaran dibatalkan.');
+
+                const responsePayload = {
+                    id: cred.id,
+                    rawId: bufferToBase64Url(cred.rawId),
+                    type: cred.type,
+                    authenticatorAttachment: cred.authenticatorAttachment || undefined,
+                    clientExtensionResults: typeof cred.getClientExtensionResults === 'function' ? cred.getClientExtensionResults() : {},
+                    response: {
+                        clientDataJSON: bufferToBase64Url(cred.response.clientDataJSON),
+                        attestationObject: bufferToBase64Url(cred.response.attestationObject),
+                        transports: typeof cred.response.getTransports === 'function' ? cred.response.getTransports() : []
+                    }
+                };
+
+                const verifyRes = await apiPost('/api/auth/passkey/register/verify', {
+                    token: getAuthToken(),
+                    challengeId: data.challengeId,
+                    response: responsePayload
+                });
+
+                if (verifyRes.ok && verifyRes.data && verifyRes.data.success) {
+                    if (el('passkeyLabelInput')) el('passkeyLabelInput').value = '';
+                    showToast(verifyRes.data.message || 'Passkey berhasil didaftarkan!', 'success');
+                    await loadPasskeyList();
+                } else {
+                    showToast((verifyRes.data && verifyRes.data.message) || 'Gagal memverifikasi Passkey.', 'error');
+                }
+            } catch (err) {
+                let msg = err && err.message ? err.message : 'Gagal mendaftarkan Passkey.';
+                if (err && err.name === 'InvalidStateError') {
+                    msg = 'Perangkat ini sudah memiliki Passkey terdaftar untuk akun Anda.';
+                } else if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
+                    msg = 'Pendaftaran Passkey dibatalkan.';
+                }
+                showToast(msg, 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = prevHtml || '<i class="fa-solid fa-plus mr-1"></i>Daftarkan';
+                }
+            }
+        }
+
+        function deletePasskeyItem(id, label) {
+            if (!id) return;
+            showConfirmDialog({
+                title: 'Hapus Passkey',
+                message: `Cabut akses Passkey "${label || 'Perangkat'}" dari akun Anda?`,
+                confirmLabel: 'Hapus Passkey',
+                danger: true,
+                onConfirm: async () => {
+                    const { ok, data } = await apiPost('/api/auth/passkey/delete', {
+                        token: getAuthToken(),
+                        id
+                    });
+                    showToast((data && data.message) || 'Diproses.', ok && data && data.success ? 'success' : 'error');
+                    loadPasskeyList();
+                }
+            });
         }
 
         async function cacheCustomerData() {
@@ -2682,6 +3105,46 @@
                         const loads = Array.isArray(h.cpu.loadAvg) ? h.cpu.loadAvg.join(' · ') : '-';
                         el('hostCpuLoad').textContent = `Load: ${loads}`;
                     }
+
+                    const temp = h.cpu.temperature || {};
+                    const tempChip = el('hostCpuTempChip');
+                    const tempEl = el('hostCpuTemp');
+                    const tempSrcEl = el('hostCpuTempSource');
+                    const cpuPowerTempEl = el('cpuPowerTemp');
+                    if (temp.available && typeof temp.celsius === 'number') {
+                        const tVal = `${temp.celsius.toFixed(1)}°C`;
+                        if (tempEl) tempEl.textContent = tVal;
+                        if (cpuPowerTempEl) cpuPowerTempEl.textContent = tVal;
+                        if (tempSrcEl) tempSrcEl.textContent = `Sensor: ${temp.sourceLabel || 'CPU'}`;
+                        if (tempChip) {
+                            tempChip.title = `${temp.sourceLabel || 'CPU'}${temp.maxCelsius ? ` · Puncak: ${temp.maxCelsius}°C` : ''}`;
+                            tempChip.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold border tabular-nums ' + (
+                                temp.statusLevel === 'hot'
+                                    ? 'text-red-700 bg-red-500/12 border-red-500/25'
+                                    : (temp.statusLevel === 'warm'
+                                        ? 'text-amber-700 bg-amber-500/12 border-amber-500/25'
+                                        : 'text-emerald-700 bg-emerald-500/10 border-emerald-500/20')
+                            );
+                        }
+                        if (cpuPowerTempEl) {
+                            cpuPowerTempEl.className = 'font-mono font-semibold ' + (
+                                temp.statusLevel === 'hot'
+                                    ? 'text-red-700'
+                                    : (temp.statusLevel === 'warm' ? 'text-amber-700' : 'text-emerald-700')
+                            );
+                        }
+                    } else {
+                        if (tempEl) tempEl.textContent = '--°C';
+                        if (cpuPowerTempEl) {
+                            cpuPowerTempEl.textContent = '--°C';
+                            cpuPowerTempEl.className = 'font-mono font-semibold text-slate-500';
+                        }
+                        if (tempSrcEl) tempSrcEl.textContent = 'Sensor: -';
+                        if (tempChip) {
+                            tempChip.title = temp.reason || 'Sensor suhu CPU tidak terdeteksi di environment ini.';
+                            tempChip.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold text-slate-500 bg-slate-500/10 border border-slate-400/20 tabular-nums';
+                        }
+                    }
                 }
 
                 if (h.memory) {
@@ -3079,12 +3542,18 @@
                 confirmLabel: 'Ya, Bersihkan Sekarang',
                 danger: true,
                 onConfirm: async () => {
-                    const { ok, data } = await apiPost('/api/system/docker/cleanup', {
-                        token: getAuthToken(),
-                        mode
-                    });
-                    showToast((data && data.message) || 'Pembersihan Docker selesai.', ok && data && data.success ? 'success' : 'error');
-                    fetchHostMetrics(false);
+                    const cleanupBtns = [el('btnPruneStoppedContainers'), el('btnPruneUnusedImages'), el('btnPruneAllDocker')];
+                    cleanupBtns.forEach(b => { if (b) b.disabled = true; });
+                    showToast('Sedang membersihkan Docker, harap tunggu jika layer image berukuran besar...', 'info');
+                    try {
+                        const { ok, data } = await apiPost('/api/system/docker/cleanup', {
+                            token: getAuthToken(),
+                            mode
+                        });
+                        showToast((data && data.message) || 'Pembersihan Docker selesai.', ok && data && data.success ? 'success' : 'error');
+                    } finally {
+                        fetchHostMetrics(false);
+                    }
                 }
             });
         }
@@ -3545,19 +4014,164 @@
             if (t === 'terminal' && userRole === 'admin') openRemoteTerminalTab();
         }
 
-        // ================= TERMINAL REMOTE WEBSOCKET (XTERM.JS) =================
+        // ================= TERMINAL REMOTE WEBSOCKET & QUICK SSH (XTERM.JS) =================
         let remoteTerm = null;
         let remoteFitAddon = null;
         let remoteTermWs = null;
         let stickyCtrlActive = false;
         let remoteTermFontSize = 13;
         let remoteTermResizeBound = false;
+        let sshProfilesCache = [];
+        let activeTerminalTarget = { mode: 'host', sshProfileId: null, label: 'Host Debian 13' };
 
-        function setTerminalStatusUI(text, cls = 'text-slate-500') {
+        function setTerminalStatusUI(text, cls = 'text-slate-500', dotCls = 'bg-slate-400') {
             const badge = el('terminalStatusBadge');
-            if (!badge) return;
-            badge.textContent = text;
-            badge.className = `text-[11px] font-mono font-semibold ${cls}`;
+            if (badge) {
+                badge.textContent = text;
+                badge.className = `text-[11px] font-mono font-semibold ${cls}`;
+            }
+            const dot = el('terminalStatusDot');
+            if (dot) {
+                dot.className = `w-2 h-2 rounded-full shrink-0 ${dotCls}`;
+            }
+        }
+
+        function renderSshProfiles() {
+            const container = el('sshProfileChips');
+            if (!container) return;
+            if (!Array.isArray(sshProfilesCache) || sshProfilesCache.length === 0) {
+                container.innerHTML = '<span class="text-[11px] text-slate-400">Belum ada profil SSH tersimpan.</span>';
+                return;
+            }
+            container.innerHTML = sshProfilesCache.map(p => {
+                const isActive = activeTerminalTarget.mode === 'ssh' && activeTerminalTarget.sshProfileId === p.id;
+                const pidEsc = escapeHtml(p.id);
+                const endpoint = `${p.username}@${p.host}${Number(p.port) && Number(p.port) !== 22 ? `:${p.port}` : ''}`;
+                const titleText = p.label && p.label !== endpoint ? `${p.label} (${endpoint})` : endpoint;
+                const chipCls = isActive
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                    : 'bg-white/85 text-slate-700 border-slate-300/75 hover:bg-white';
+                const subCls = isActive ? 'text-blue-100' : 'text-slate-400';
+                const delBtnCls = isActive ? 'text-blue-100 hover:text-white' : 'text-slate-400 hover:text-red-600';
+                return `
+                    <div class="inline-flex items-center rounded-xl border transition-colors ${chipCls} overflow-hidden">
+                        <button type="button" data-sshid="${pidEsc}" onclick="connectSshProfile(this.getAttribute('data-sshid'))" title="Hubungkan SSH ke ${escapeHtml(titleText)}" class="px-2.5 py-1 text-[11px] font-mono font-semibold flex items-center gap-1.5">
+                            <i class="fa-solid fa-terminal text-[10px]"></i>
+                            <span>${escapeHtml(endpoint)}</span>
+                            ${p.label && p.label !== endpoint ? `<span class="text-[10px] font-sans font-normal ${subCls} hidden sm:inline">· ${escapeHtml(p.label)}</span>` : ''}
+                        </button>
+                        <button type="button" data-sshid="${pidEsc}" data-sshlabel="${escapeHtml(endpoint)}" onclick="deleteSshProfile(this.getAttribute('data-sshid'), this.getAttribute('data-sshlabel'))" title="Hapus profil SSH ini" class="px-1.5 py-1 text-[10px] ${delBtnCls} border-l border-current/15 transition-colors">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>`;
+            }).join('');
+        }
+
+        async function fetchSshProfiles() {
+            if (userRole !== 'admin') return;
+            try {
+                const { ok, data } = await apiPost('/api/system/ssh-profiles/list', { token: getAuthToken() });
+                if (ok && data && data.success && Array.isArray(data.profiles)) {
+                    sshProfilesCache = data.profiles;
+                    renderSshProfiles();
+                }
+            } catch (e) {}
+        }
+
+        function toggleAddSshForm(forceState) {
+            const form = el('addSshProfileForm');
+            if (!form) return;
+            if (typeof forceState === 'boolean') form.classList.toggle('hidden', !forceState);
+            else form.classList.toggle('hidden');
+            if (!form.classList.contains('hidden')) {
+                setTimeout(() => { if (el('sshInputUser')) el('sshInputUser').focus(); }, 40);
+            }
+        }
+
+        async function saveSshProfile(connectAfter = false) {
+            const label = (el('sshInputLabel')?.value || '').trim();
+            const username = (el('sshInputUser')?.value || '').trim();
+            const host = (el('sshInputHost')?.value || '').trim();
+            const port = Number(el('sshInputPort')?.value || 22);
+
+            if (!username || !host) {
+                showToast('Username dan IP/Host SSH wajib diisi.', 'error');
+                return;
+            }
+            try {
+                const { ok, data } = await apiPost('/api/system/ssh-profiles/save', {
+                    token: getAuthToken(),
+                    label,
+                    username,
+                    host,
+                    port
+                });
+                if (ok && data && data.success) {
+                    sshProfilesCache = Array.isArray(data.profiles) ? data.profiles : sshProfilesCache;
+                    if (el('sshInputLabel')) el('sshInputLabel').value = '';
+                    if (el('sshInputUser')) el('sshInputUser').value = '';
+                    if (el('sshInputHost')) el('sshInputHost').value = '';
+                    if (el('sshInputPort')) el('sshInputPort').value = '22';
+                    toggleAddSshForm(false);
+                    renderSshProfiles();
+                    showToast(data.message || 'Profil SSH tersimpan.', 'success');
+                    if (connectAfter && data.profile && data.profile.id) {
+                        connectSshProfile(data.profile.id);
+                    }
+                } else {
+                    showToast((data && data.message) || 'Gagal menyimpan profil SSH.', 'error');
+                }
+            } catch (e) {
+                showToast('Gagal menyimpan profil SSH.', 'error');
+            }
+        }
+
+        function deleteSshProfile(profileId, endpointLabel) {
+            if (!profileId) return;
+            showConfirmDialog({
+                title: 'Hapus Akses Cepat SSH',
+                message: `Hapus profil SSH "${endpointLabel || profileId}" dari daftar akses cepat?`,
+                confirmLabel: 'Hapus Profil',
+                danger: true,
+                onConfirm: async () => {
+                    const { ok, data } = await apiPost('/api/system/ssh-profiles/delete', {
+                        token: getAuthToken(),
+                        id: profileId
+                    });
+                    if (ok && data && data.success) {
+                        sshProfilesCache = Array.isArray(data.profiles) ? data.profiles : sshProfilesCache.filter(p => p.id !== profileId);
+                        if (activeTerminalTarget.mode === 'ssh' && activeTerminalTarget.sshProfileId === profileId) {
+                            activeTerminalTarget = { mode: 'host', sshProfileId: null, label: 'Host Debian 13' };
+                        }
+                        renderSshProfiles();
+                        showToast(data.message || 'Profil SSH dihapus.', 'success');
+                    } else {
+                        showToast((data && data.message) || 'Gagal menghapus profil SSH.', 'error');
+                    }
+                }
+            });
+        }
+
+        function connectSshProfile(profileId) {
+            if (!profileId) return;
+            const found = sshProfilesCache.find(p => p.id === profileId);
+            const label = found ? `SSH: ${found.username}@${found.host}:${found.port || 22}` : 'SSH Remote';
+            activeTerminalTarget = { mode: 'ssh', sshProfileId: profileId, label };
+            renderSshProfiles();
+            connectRemoteTerminal(true, { sshProfileId: profileId });
+        }
+
+        function connectLocalHostTerminal() {
+            activeTerminalTarget = { mode: 'host', sshProfileId: null, label: 'Host Debian 13' };
+            renderSshProfiles();
+            connectRemoteTerminal(true, { mode: 'host' });
+        }
+
+        function toggleTerminalExtraKeys() {
+            const panel = el('terminalExtraKeysPanel');
+            if (!panel) return;
+            panel.classList.toggle('hidden');
+            setTimeout(fitRemoteTerminal, 30);
         }
 
         function ensureTerminalInstance() {
@@ -3653,9 +4267,10 @@
             if (!btn) return;
             btn.classList.toggle('bg-blue-600', stickyCtrlActive);
             btn.classList.toggle('text-white', stickyCtrlActive);
-            btn.classList.toggle('border-blue-600', stickyCtrlActive);
-            btn.classList.toggle('bg-white/80', !stickyCtrlActive);
-            btn.classList.toggle('text-slate-700', !stickyCtrlActive);
+            btn.classList.toggle('border-blue-500', stickyCtrlActive);
+            btn.classList.toggle('bg-slate-800/90', !stickyCtrlActive);
+            btn.classList.toggle('text-slate-200', !stickyCtrlActive);
+            btn.classList.toggle('border-slate-700', !stickyCtrlActive);
         }
 
         function toggleStickyCtrl() {
@@ -3666,7 +4281,7 @@
         function sendTerminalBytes(seq) {
             if (!seq) return;
             if (!remoteTermWs || remoteTermWs.readyState !== WebSocket.OPEN) {
-                showToast('Terminal belum terhubung. Tekan "Hubungkan Ulang".', 'warning');
+                showToast('Terminal belum terhubung. Tekan "Hubungkan".', 'warning');
                 return;
             }
             remoteTermWs.send(JSON.stringify({ type: 'input', data: seq }));
@@ -3681,6 +4296,7 @@
         }
 
         function openRemoteTerminalTab() {
+            fetchSshProfiles();
             if (!ensureTerminalInstance()) return;
             setTimeout(() => {
                 fitRemoteTerminal();
@@ -3691,18 +4307,37 @@
             }
         }
 
-        async function connectRemoteTerminal(manual = false) {
+        async function connectRemoteTerminal(manual = false, targetOverride = null) {
             if (userRole !== 'admin') return;
             if (!ensureTerminalInstance()) return;
 
+            if (targetOverride && targetOverride.mode === 'host') {
+                activeTerminalTarget = { mode: 'host', sshProfileId: null, label: 'Host Debian 13' };
+            } else if (targetOverride && targetOverride.sshProfileId) {
+                const found = sshProfilesCache.find(p => p.id === targetOverride.sshProfileId);
+                activeTerminalTarget = {
+                    mode: 'ssh',
+                    sshProfileId: targetOverride.sshProfileId,
+                    label: found ? `SSH: ${found.username}@${found.host}:${found.port || 22}` : 'SSH Remote'
+                };
+            }
+            renderSshProfiles();
+
             disconnectRemoteTerminal(false);
-            setTerminalStatusUI('Menghubungkan...', 'text-amber-600');
+            setTerminalStatusUI('Menghubungkan...', 'text-amber-600', 'bg-amber-400 animate-pulse');
+            if (remoteTerm && activeTerminalTarget.mode === 'ssh') {
+                remoteTerm.writeln(`\r\n\x1b[36m[Menghubungkan ke ${activeTerminalTarget.label}...]\x1b[0m`);
+            }
 
             try {
-                const { ok, data } = await apiPost('/api/system/terminal/ticket', { token: getAuthToken() });
+                const ticketPayload = { token: getAuthToken() };
+                if (activeTerminalTarget.mode === 'ssh' && activeTerminalTarget.sshProfileId) {
+                    ticketPayload.sshProfileId = activeTerminalTarget.sshProfileId;
+                }
+                const { ok, data } = await apiPost('/api/system/terminal/ticket', ticketPayload);
                 if (!ok || !data || !data.success || !data.ticket) {
                     const msg = (data && data.message) || 'Gagal mengotorisasi sesi terminal.';
-                    setTerminalStatusUI('Gagal Terhubung', 'text-red-600');
+                    setTerminalStatusUI('Gagal Terhubung', 'text-red-600', 'bg-red-500');
                     if (remoteTerm) remoteTerm.writeln(`\r\n\x1b[31m[${msg}]\x1b[0m`);
                     if (manual) showToast(msg, 'error');
                     return;
@@ -3710,6 +4345,9 @@
 
                 if (el('terminalHostTargetLabel') && data.hostLabel) {
                     el('terminalHostTargetLabel').textContent = data.hostLabel;
+                }
+                if (el('terminalWindowTitle') && data.hostLabel) {
+                    el('terminalWindowTitle').textContent = data.hostLabel;
                 }
 
                 fitRemoteTerminal();
@@ -3722,7 +4360,7 @@
                 remoteTermWs = ws;
 
                 ws.onopen = () => {
-                    setTerminalStatusUI('Terhubung (Live PTY)', 'text-emerald-700');
+                    setTerminalStatusUI('Terhubung (Live PTY)', 'text-emerald-700', 'bg-emerald-500 animate-pulse');
                     fitRemoteTerminal();
                     if (remoteTerm) remoteTerm.focus();
                 };
@@ -3735,26 +4373,32 @@
                         remoteTerm.write(msg.data);
                     } else if (msg.type === 'meta') {
                         if (el('terminalHostTargetLabel') && msg.hostLabel) {
-                            el('terminalHostTargetLabel').textContent = `${msg.hostLabel} · ${msg.ptyEngine === 'python-pty' ? 'Interactive PTY' : 'PTY Fallback'}`;
+                            el('terminalHostTargetLabel').textContent = msg.hostLabel;
+                        }
+                        if (el('terminalWindowTitle') && msg.hostLabel) {
+                            el('terminalWindowTitle').textContent = msg.hostLabel;
+                        }
+                        if (el('terminalEngineMeta')) {
+                            el('terminalEngineMeta').textContent = msg.ptyEngine === 'python-pty' ? 'Interactive PTY' : 'PTY Fallback';
                         }
                     } else if (msg.type === 'exit') {
                         if (remoteTerm) remoteTerm.writeln(`\r\n\x1b[33m[Sesi shell selesai (kode ${msg.code})]\x1b[0m`);
-                        setTerminalStatusUI('Terputus', 'text-slate-500');
+                        setTerminalStatusUI('Terputus', 'text-slate-500', 'bg-slate-400');
                     }
                 };
 
                 ws.onclose = () => {
                     if (remoteTermWs === ws) {
                         remoteTermWs = null;
-                        setTerminalStatusUI('Terputus', 'text-slate-500');
+                        setTerminalStatusUI('Terputus', 'text-slate-500', 'bg-slate-400');
                     }
                 };
 
                 ws.onerror = () => {
-                    setTerminalStatusUI('Kesalahan Koneksi', 'text-red-600');
+                    setTerminalStatusUI('Kesalahan Koneksi', 'text-red-600', 'bg-red-500');
                 };
             } catch (e) {
-                setTerminalStatusUI('Gagal Terhubung', 'text-red-600');
+                setTerminalStatusUI('Gagal Terhubung', 'text-red-600', 'bg-red-500');
                 if (manual) showToast('Gagal terhubung ke WebSocket terminal.', 'error');
             }
         }
@@ -3765,7 +4409,7 @@
                 const oldWs = remoteTermWs;
                 remoteTermWs = null;
                 try { oldWs.close(); } catch (e) {}
-                setTerminalStatusUI('Terputus', 'text-slate-500');
+                setTerminalStatusUI('Terputus', 'text-slate-500', 'bg-slate-400');
                 if (showNotice && remoteTerm) remoteTerm.writeln('\r\n\x1b[33m[Koneksi terminal diputus]\x1b[0m');
             }
         }
@@ -3773,6 +4417,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             applyThemeUI();
             initPWAFeatures();
+            updatePasskeySupportHintUI();
             startLiveClockEngine();
             verifyIP();
         });

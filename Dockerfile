@@ -1,6 +1,6 @@
 FROM node:18-alpine
 WORKDIR /app
-RUN apk add --no-cache util-linux python3
+RUN apk add --no-cache util-linux python3 openssh-client
 COPY package*.json ./
 RUN npm install
 COPY . .

@@ -16,6 +16,7 @@ services:
       - /etc/os-release:/host/etc/os-release:ro
       - /etc/hostname:/host/etc/hostname:ro
       - /:/host/fs:ro
+      - /sys:/host/sys:ro
       - /sys/devices/system/cpu:/host/sys/cpu
     extra_hosts:
       - "host.docker.internal:host-gateway"

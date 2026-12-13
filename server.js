@@ -7,6 +7,12 @@ const os = require('os');
 const http = require('http');
 const { execFile, spawn } = require('child_process');
 const { WebSocketServer } = require('ws');
+const {
+    generateRegistrationOptions,
+    verifyRegistrationResponse,
+    generateAuthenticationOptions,
+    verifyAuthenticationResponse
+} = require('@simplewebauthn/server');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -32,6 +38,8 @@ const PENDING_FILE = path.join(DATA_DIR, 'pending_vouchers.json');
 const PAYMENTS_FILE = path.join(DATA_DIR, 'payments.json');
 const MAC_HISTORY_FILE = path.join(DATA_DIR, 'mac_history.json'); 
 const SYSTEM_LOG_FILE = path.join(DATA_DIR, 'api_debug.log');
+const SSH_PROFILES_FILE = path.join(DATA_DIR, 'ssh_profiles.json');
+const PASSKEYS_FILE = path.join(DATA_DIR, 'passkeys.json');
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
@@ -42,6 +50,8 @@ let permissions = [];
 let pendingVouchers = []; 
 let payments = [];
 let macHistory = {};
+let sshProfiles = [];
+let passkeys = [];
 let executionQueue = []; 
 
 const writeBackupFileSync = (filePath, dataObj) => {
@@ -75,6 +85,32 @@ permissions = loadJSONFileSync(PERMISSIONS_FILE, []);
 pendingVouchers = loadJSONFileSync(PENDING_FILE, []);
 payments = loadJSONFileSync(PAYMENTS_FILE, []);
 macHistory = loadJSONFileSync(MAC_HISTORY_FILE, {});
+sshProfiles = loadJSONFileSync(SSH_PROFILES_FILE, null);
+if (!Array.isArray(sshProfiles)) {
+    sshProfiles = [
+        {
+            id: 'default-superadmin',
+            label: 'Akses Cepat Utama',
+            username: 'Superadmin',
+            host: '129.14.12.1',
+            port: 22
+        }
+    ];
+    try {
+        fs.writeFileSync(SSH_PROFILES_FILE, JSON.stringify(sshProfiles, null, 2));
+        writeBackupFileSync(SSH_PROFILES_FILE, sshProfiles);
+    } catch (e) {}
+}
+const saveSshProfiles = () => {
+    fs.writeFileSync(SSH_PROFILES_FILE, JSON.stringify(sshProfiles, null, 2));
+    writeBackupFileSync(SSH_PROFILES_FILE, sshProfiles);
+};
+passkeys = loadJSONFileSync(PASSKEYS_FILE, []);
+if (!Array.isArray(passkeys)) passkeys = [];
+const savePasskeys = () => {
+    fs.writeFileSync(PASSKEYS_FILE, JSON.stringify(passkeys, null, 2));
+    writeBackupFileSync(PASSKEYS_FILE, passkeys);
+};
 
 // Auto-recover accounts from local server backup if accounts.json was reset to trial-only during git pull / LFS pointer
 try {
@@ -852,12 +888,12 @@ function getHostDiskStats() {
     });
 }
 
-function dockerSocketRequest(apiPath, timeoutMs = 2000, method = 'GET') {
+function dockerSocketRequest(apiPath, timeoutMs = 5000, method = 'GET') {
     return new Promise((resolve, reject) => {
         if (!fs.existsSync('/var/run/docker.sock')) {
             return reject(new Error('NO_DOCKER_SOCKET'));
         }
-        const req = http.request({ socketPath: '/var/run/docker.sock', path: apiPath, method, timeout: timeoutMs }, (res) => {
+        const req = http.request({ socketPath: '/var/run/docker.sock', path: apiPath, method }, (res) => {
             const chunks = [];
             res.on('data', c => chunks.push(c));
             res.on('end', () => {
@@ -871,7 +907,9 @@ function dockerSocketRequest(apiPath, timeoutMs = 2000, method = 'GET') {
                 try { resolve(JSON.parse(raw)); } catch (e) { resolve({ ok: true, raw }); }
             });
         });
-        req.on('timeout', () => { req.destroy(); reject(new Error('DOCKER_TIMEOUT')); });
+        req.setTimeout(timeoutMs, () => {
+            req.destroy(new Error('DOCKER_TIMEOUT'));
+        });
         req.on('error', reject);
         req.end();
     });
@@ -893,10 +931,10 @@ function formatDockerPorts(portsArr) {
 async function getDockerTelemetry() {
     try {
         const [ver, info, containersRaw, imagesRaw] = await Promise.all([
-            dockerSocketRequest('/version'),
-            dockerSocketRequest('/info').catch(() => null),
-            dockerSocketRequest('/containers/json?all=1'),
-            dockerSocketRequest('/images/json').catch(() => [])
+            dockerSocketRequest('/version', 5000),
+            dockerSocketRequest('/info', 5000).catch(() => null),
+            dockerSocketRequest('/containers/json?all=1', 5000),
+            dockerSocketRequest('/images/json', 5000).catch(() => [])
         ]);
         const runningImageIds = new Set();
         const allContainerImageIds = new Set();
@@ -1377,6 +1415,109 @@ function getHostCpuPowerInfo() {
     };
 }
 
+function getHostCpuTemperatureInfo() {
+    const hwmonRoots = ['/host/sys/class/hwmon', '/sys/class/hwmon'];
+    const thermalRoots = ['/host/sys/class/thermal', '/sys/class/thermal', '/host/sys/devices/virtual/thermal'];
+    const sensors = [];
+    const seen = new Set();
+
+    const priorityScore = (name, label) => {
+        const text = `${name} ${label}`.toLowerCase();
+        if (/(coretemp|k10temp|zenpower|x86_pkg_temp|package id|tctl|tdie|cpu-thermal|cpu_thermal)/.test(text)) return 100;
+        if (/(cpu|soc|proc|die|pkg)/.test(text)) return 80;
+        if (/acpitz/.test(text)) return 60;
+        if (/(nvme|iwlwifi|spd|drivetemp|acpi)/.test(text)) return 10;
+        return 40;
+    };
+
+    for (const rootDir of hwmonRoots) {
+        if (!fs.existsSync(rootDir)) continue;
+        try {
+            const dirs = fs.readdirSync(rootDir).filter(d => /^hwmon\d+$/.test(d));
+            for (const d of dirs) {
+                const fullDir = path.join(rootDir, d);
+                const chipName = readTrimmedSysFile(path.join(fullDir, 'name')) || d;
+                let files = [];
+                try { files = fs.readdirSync(fullDir); } catch (e) { continue; }
+                const tempInputs = files.filter(f => /^temp\d+_input$/.test(f));
+                for (const tf of tempInputs) {
+                    const idx = tf.match(/^temp(\d+)_input$/)[1];
+                    const rawVal = readTrimmedSysFile(path.join(fullDir, tf));
+                    if (!rawVal || !/^-?\d+$/.test(rawVal)) continue;
+                    const num = parseInt(rawVal, 10);
+                    const celsius = Number((num > 1000 ? num / 1000 : num).toFixed(1));
+                    if (celsius < 5 || celsius > 140) continue;
+                    const label = readTrimmedSysFile(path.join(fullDir, `temp${idx}_label`)) || chipName;
+                    const key = `hwmon:${chipName}:${label}:${celsius}`;
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    sensors.push({
+                        source: chipName,
+                        label,
+                        celsius,
+                        score: priorityScore(chipName, label)
+                    });
+                }
+            }
+            if (sensors.length > 0) break;
+        } catch (e) {}
+    }
+
+    for (const rootDir of thermalRoots) {
+        if (!fs.existsSync(rootDir)) continue;
+        try {
+            const zones = fs.readdirSync(rootDir).filter(z => /^thermal_zone\d+$/.test(z));
+            for (const z of zones) {
+                const zDir = path.join(rootDir, z);
+                const rawVal = readTrimmedSysFile(path.join(zDir, 'temp'));
+                if (!rawVal || !/^-?\d+$/.test(rawVal)) continue;
+                const num = parseInt(rawVal, 10);
+                const celsius = Number((num > 1000 ? num / 1000 : num).toFixed(1));
+                if (celsius < 5 || celsius > 140) continue;
+                const zType = readTrimmedSysFile(path.join(zDir, 'type')) || z;
+                const key = `thermal:${zType}:${celsius}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                sensors.push({
+                    source: z,
+                    label: zType,
+                    celsius,
+                    score: priorityScore(zType, zType)
+                });
+            }
+            if (sensors.length > 0) break;
+        } catch (e) {}
+    }
+
+    sensors.sort((a, b) => (b.score - a.score) || (b.celsius - a.celsius));
+    if (sensors.length === 0) {
+        return {
+            available: false,
+            celsius: null,
+            maxCelsius: null,
+            sourceLabel: null,
+            statusLevel: 'unavailable',
+            sensors: [],
+            reason: 'Sensor suhu CPU (hwmon/thermal_zone) tidak tersedia di lingkungan VM/sandbox ini (aktif otomatis di server fisik Debian 13).'
+        };
+    }
+
+    const primary = sensors[0];
+    const cpuOnly = sensors.filter(s => s.score >= 40);
+    const maxCelsius = (cpuOnly.length > 0 ? cpuOnly : sensors).reduce((mx, s) => Math.max(mx, s.celsius), primary.celsius);
+    const statusLevel = primary.celsius >= 80 ? 'hot' : (primary.celsius >= 65 ? 'warm' : 'normal');
+
+    return {
+        available: true,
+        celsius: primary.celsius,
+        maxCelsius,
+        sourceLabel: primary.label === primary.source ? primary.label : `${primary.source} (${primary.label})`,
+        statusLevel,
+        sensors: sensors.slice(0, 8),
+        reason: null
+    };
+}
+
 app.post('/api/system/host', async (req, res) => {
     const { token } = req.body;
     const session = accounts.tokens[token];
@@ -1389,6 +1530,7 @@ app.post('/api/system/host', async (req, res) => {
         const memory = getHostMemoryStats();
         const [disk, docker] = await Promise.all([getHostDiskStats(), getDockerTelemetry()]);
         const cpupower = getHostCpuPowerInfo();
+        const cpuTemp = getHostCpuTemperatureInfo();
         const cpus = os.cpus() || [];
 
         if (docker.available && docker.hostOsFromDocker && !fs.existsSync('/host/etc/os-release') && !fs.existsSync('/host/fs/etc/os-release')) {
@@ -1409,7 +1551,8 @@ app.post('/api/system/host', async (req, res) => {
                 percent: cpuPercent,
                 cores: (docker.available && docker.hostCpusFromDocker) ? docker.hostCpusFromDocker : (cpus.length || 1),
                 model: cpus[0] ? cpus[0].model.trim() : 'Linux CPU',
-                loadAvg: osInfo.loadAvg
+                loadAvg: osInfo.loadAvg,
+                temperature: cpuTemp
             },
             memory,
             disk,
@@ -1706,6 +1849,9 @@ app.post('/api/system/docker/cleanup', async (req, res) => {
         return res.status(400).json({ success: false, message: 'Mode pembersihan Docker tidak valid.' });
     }
 
+    req.setTimeout(180000);
+    res.setTimeout(180000);
+
     try {
         let deletedContainers = 0;
         let deletedImages = 0;
@@ -1713,15 +1859,35 @@ app.post('/api/system/docker/cleanup', async (req, res) => {
 
         if (fs.existsSync('/var/run/docker.sock')) {
             if (mode === 'containers' || mode === 'all') {
-                const cRes = await dockerSocketRequest('/containers/prune', 30000, 'POST');
+                const cRes = await dockerSocketRequest('/containers/prune', 180000, 'POST');
                 deletedContainers = Array.isArray(cRes.ContainersDeleted) ? cRes.ContainersDeleted.length : 0;
                 reclaimedBytes += Number(cRes.SpaceReclaimed) || 0;
             }
             if (mode === 'images' || mode === 'all') {
                 const pruneFilter = encodeURIComponent(JSON.stringify({ dangling: ['false'] }));
-                const iRes = await dockerSocketRequest(`/images/prune?filters=${pruneFilter}`, 30000, 'POST');
-                deletedImages = Array.isArray(iRes.ImagesDeleted) ? iRes.ImagesDeleted.filter(item => item && item.Deleted).length : 0;
-                reclaimedBytes += Number(iRes.SpaceReclaimed) || 0;
+                try {
+                    const iRes = await dockerSocketRequest(`/images/prune?filters=${pruneFilter}`, 180000, 'POST');
+                    deletedImages = Array.isArray(iRes.ImagesDeleted) ? iRes.ImagesDeleted.filter(item => item && item.Deleted).length : 0;
+                    reclaimedBytes += Number(iRes.SpaceReclaimed) || 0;
+                } catch (pruneErr) {
+                    // Fallback: delete unused images individually so one locked/slow layer doesn't cause total timeout
+                    const [imagesRaw, containersRaw] = await Promise.all([
+                        dockerSocketRequest('/images/json', 10000),
+                        dockerSocketRequest('/containers/json?all=1', 10000)
+                    ]);
+                    const usedIds = new Set((Array.isArray(containersRaw) ? containersRaw : []).map(c => c.ImageID).filter(Boolean));
+                    const unused = (Array.isArray(imagesRaw) ? imagesRaw : []).filter(img => img && img.Id && !usedIds.has(img.Id));
+                    for (const img of unused) {
+                        try {
+                            await dockerSocketRequest(`/images/${encodeURIComponent(img.Id)}`, 60000, 'DELETE');
+                            deletedImages += 1;
+                            reclaimedBytes += Number(img.Size) || 0;
+                        } catch (e) {}
+                    }
+                    if (deletedImages === 0 && unused.length > 0 && pruneErr.message !== 'DOCKER_TIMEOUT') {
+                        throw pruneErr;
+                    }
+                }
             }
             writeSystemLog('SYSTEM-DOCKER', `DOCKER-CLEANUP-${mode.toUpperCase()}`, {
                 operator: session.username,
@@ -1743,13 +1909,13 @@ app.post('/api/system/docker/cleanup', async (req, res) => {
         }
 
         if (mode === 'containers' || mode === 'all') {
-            const cCli = await execFilePromise('docker', ['container', 'prune', '-f'], 30000);
+            const cCli = await execFilePromise('docker', ['container', 'prune', '-f'], 180000);
             if (!cCli.ok) {
                 return res.status(400).json({ success: false, message: cCli.stderr || 'Docker tidak tersedia di lingkungan ini.' });
             }
         }
         if (mode === 'images' || mode === 'all') {
-            const iCli = await execFilePromise('docker', ['image', 'prune', '-a', '-f'], 30000);
+            const iCli = await execFilePromise('docker', ['image', 'prune', '-a', '-f'], 180000);
             if (!iCli.ok) {
                 return res.status(400).json({ success: false, message: iCli.stderr || 'Docker tidak tersedia di lingkungan ini.' });
             }
@@ -1772,6 +1938,9 @@ app.post('/api/system/docker/image/remove', async (req, res) => {
         return res.status(400).json({ success: false, message: 'ID image Docker tidak valid.' });
     }
 
+    req.setTimeout(120000);
+    res.setTimeout(120000);
+
     try {
         if (fs.existsSync('/var/run/docker.sock')) {
             const [imagesRaw, containersRaw] = await Promise.all([
@@ -1792,13 +1961,13 @@ app.post('/api/system/docker/image/remove', async (req, res) => {
             if (refContainers.length > 0) {
                 return res.status(400).json({ success: false, message: `Image masih tertahan oleh ${refContainers.length} container nonaktif. Hapus container nonaktif tersebut terlebih dahulu.` });
             }
-            await dockerSocketRequest(`/images/${encodeURIComponent(foundImg.Id)}`, 20000, 'DELETE');
+            await dockerSocketRequest(`/images/${encodeURIComponent(foundImg.Id)}`, 120000, 'DELETE');
             const label = (Array.isArray(foundImg.RepoTags) && foundImg.RepoTags[0]) ? foundImg.RepoTags[0] : cleanImgId.slice(0, 12);
             writeSystemLog('SYSTEM-DOCKER', 'DOCKER-IMAGE-REMOVE', { operator: session.username, image: label, id: cleanImgId.slice(0, 12) });
             return res.json({ success: true, message: `Sisa image "${label}" berhasil dihapus.` });
         }
 
-        const rmImg = await execFilePromise('docker', ['rmi', cleanImgId], 20000);
+        const rmImg = await execFilePromise('docker', ['rmi', cleanImgId], 120000);
         if (!rmImg.ok) {
             return res.status(400).json({ success: false, message: rmImg.stderr || 'Docker tidak tersedia di lingkungan ini.' });
         }
@@ -2244,6 +2413,9 @@ app.post('/api/admin/delete-user', (req, res) => {
     delete accounts.customers[username];
     saveAccounts();
 
+    passkeys = passkeys.filter(pk => !(pk.role === 'customer' && pk.username === username));
+    savePasskeys();
+
     permissions = permissions.filter(p => p.createdBy !== username);
     pendingVouchers = pendingVouchers.filter(pv => pv.createdBy !== username);
     savePermissions();
@@ -2352,6 +2524,328 @@ app.post('/api/auth/login', (req, res) => {
     res.status(401).json({ success: false, message: 'Username atau password salah!' }); 
 });
 
+// ================= PASSKEY (WEBAUTHN / FIDO2) AUTHENTICATION =================
+const passkeyChallenges = new Map();
+
+function cleanupExpiredPasskeyChallenges() {
+    const now = Date.now();
+    for (const [k, v] of passkeyChallenges.entries()) {
+        if (!v || v.expiresAt <= now) passkeyChallenges.delete(k);
+    }
+    if (passkeyChallenges.size > 250) {
+        const overflow = passkeyChallenges.size - 250;
+        let i = 0;
+        for (const k of passkeyChallenges.keys()) {
+            passkeyChallenges.delete(k);
+            if (++i >= overflow) break;
+        }
+    }
+}
+
+function resolveWebAuthnContext(req) {
+    const rawOrigin = String(req.headers.origin || '').trim();
+    if (!rawOrigin) {
+        return { ok: false, message: 'Header Origin browser tidak ditemukan. Buka melalui browser HTTPS atau localhost.' };
+    }
+    let parsed;
+    try {
+        parsed = new URL(rawOrigin);
+    } catch (e) {
+        return { ok: false, message: 'Format Origin tidak valid.' };
+    }
+    const hostname = parsed.hostname.toLowerCase();
+    const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+    const isSecureProto = parsed.protocol === 'https:' || (parsed.protocol === 'http:' && isLocalHost);
+    if (!isSecureProto) {
+        return { ok: false, message: 'Passkey hanya berfungsi pada koneksi HTTPS atau localhost.' };
+    }
+    const fwdHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+        .split(',')[0]
+        .trim()
+        .replace(/:\d+$/, '')
+        .toLowerCase();
+    if (fwdHost && fwdHost !== hostname) {
+        return { ok: false, message: 'Origin dan Host domain tidak cocok untuk verifikasi Passkey.' };
+    }
+    return { ok: true, origin: parsed.origin, rpID: hostname };
+}
+
+function formatPasskeyPublicSummary(pk) {
+    return {
+        id: pk.id,
+        label: pk.label || 'Passkey Perangkat',
+        rpId: pk.rpId || '-',
+        deviceType: pk.deviceType || 'singleDevice',
+        backedUp: Boolean(pk.backedUp),
+        createdAt: pk.createdAt || null,
+        lastUsedAt: pk.lastUsedAt || null
+    };
+}
+
+app.post('/api/auth/passkey/list', (req, res) => {
+    const session = accounts.tokens[req.body.token];
+    if (!session) return res.status(403).json({ success: false, message: 'Sesi tidak valid!' });
+    const owned = passkeys
+        .filter(pk => pk.role === session.role && pk.username === session.username)
+        .map(formatPasskeyPublicSummary);
+    res.json({ success: true, passkeys: owned });
+});
+
+app.post('/api/auth/passkey/register/options', async (req, res) => {
+    const session = accounts.tokens[req.body.token];
+    if (!session) return res.status(403).json({ success: false, message: 'Sesi tidak valid!' });
+    const ctx = resolveWebAuthnContext(req);
+    if (!ctx.ok) return res.status(400).json({ success: false, message: ctx.message });
+
+    try {
+        cleanupExpiredPasskeyChallenges();
+        const label = String(req.body.label || '').replace(/[\r\n\0]/g, ' ').trim().slice(0, 40) || 'Passkey Perangkat';
+        const existingForRp = passkeys.filter(
+            pk => pk.role === session.role && pk.username === session.username && pk.rpId === ctx.rpID
+        );
+        const userIdBytes = new Uint8Array(
+            crypto.createHash('sha256').update(`${session.role}:${session.username}`).digest()
+        );
+        const options = await generateRegistrationOptions({
+            rpName: 'Administrator HS',
+            rpID: ctx.rpID,
+            userName: session.username,
+            userDisplayName: session.role === 'admin' ? 'Administrator (HS)' : session.username,
+            userID: userIdBytes,
+            attestationType: 'none',
+            excludeCredentials: existingForRp.map(pk => ({
+                id: pk.id,
+                transports: Array.isArray(pk.transports) ? pk.transports : []
+            })),
+            authenticatorSelection: {
+                residentKey: 'required',
+                userVerification: 'preferred'
+            },
+            timeout: 60000
+        });
+
+        const challengeId = crypto.randomBytes(24).toString('hex');
+        passkeyChallenges.set(challengeId, {
+            challenge: options.challenge,
+            type: 'register',
+            role: session.role,
+            username: session.username,
+            rpID: ctx.rpID,
+            origin: ctx.origin,
+            label,
+            expiresAt: Date.now() + 120000
+        });
+        res.json({ success: true, challengeId, options });
+    } catch (e) {
+        res.status(500).json({ success: false, message: `Gagal menyiapkan registrasi Passkey: ${e.message}` });
+    }
+});
+
+app.post('/api/auth/passkey/register/verify', async (req, res) => {
+    const { token, challengeId, response } = req.body;
+    const session = accounts.tokens[token];
+    if (!session) return res.status(403).json({ success: false, message: 'Sesi tidak valid!' });
+
+    const ctx = resolveWebAuthnContext(req);
+    if (!ctx.ok) return res.status(400).json({ success: false, message: ctx.message });
+
+    cleanupExpiredPasskeyChallenges();
+    const ch = passkeyChallenges.get(String(challengeId || ''));
+    passkeyChallenges.delete(String(challengeId || ''));
+    if (!ch || ch.type !== 'register' || ch.expiresAt <= Date.now()) {
+        return res.status(400).json({ success: false, message: 'Sesi tantangan Passkey kedaluwarsa. Silakan ulangi.' });
+    }
+    if (ch.role !== session.role || ch.username !== session.username) {
+        return res.status(403).json({ success: false, message: 'Kepemilikan sesi registrasi Passkey tidak cocok!' });
+    }
+    if (ctx.origin !== ch.origin || ctx.rpID !== ch.rpID) {
+        return res.status(400).json({ success: false, message: 'Domain Origin berubah selama proses registrasi.' });
+    }
+    if (!response || typeof response !== 'object') {
+        return res.status(400).json({ success: false, message: 'Data respons Passkey tidak valid.' });
+    }
+
+    try {
+        const verification = await verifyRegistrationResponse({
+            response,
+            expectedChallenge: ch.challenge,
+            expectedOrigin: ch.origin,
+            expectedRPID: ch.rpID,
+            requireUserVerification: false
+        });
+        if (!verification.verified || !verification.registrationInfo || !verification.registrationInfo.credential) {
+            return res.status(400).json({ success: false, message: 'Verifikasi kriptografi Passkey gagal.' });
+        }
+
+        const cred = verification.registrationInfo.credential;
+        if (passkeys.some(pk => pk.id === cred.id)) {
+            return res.status(400).json({ success: false, message: 'Passkey perangkat ini sudah terdaftar sebelumnya.' });
+        }
+
+        const record = {
+            id: cred.id,
+            publicKey: Buffer.from(cred.publicKey).toString('base64url'),
+            counter: Number(cred.counter) || 0,
+            transports: Array.isArray(cred.transports)
+                ? cred.transports
+                : (Array.isArray(response?.response?.transports) ? response.response.transports : []),
+            deviceType: verification.registrationInfo.credentialDeviceType || 'singleDevice',
+            backedUp: Boolean(verification.registrationInfo.credentialBackedUp),
+            rpId: ch.rpID,
+            username: session.username,
+            role: session.role,
+            label: ch.label || 'Passkey Perangkat',
+            createdAt: new Date().toISOString(),
+            lastUsedAt: null
+        };
+        passkeys.push(record);
+        savePasskeys();
+        writeSystemLog('SECURITY-AUTH', 'PASSKEY-REGISTERED', { role: session.role, account: session.username, rpId: ch.rpID, label: record.label });
+        res.json({
+            success: true,
+            message: `Passkey "${record.label}" berhasil didaftarkan!`,
+            passkey: formatPasskeyPublicSummary(record)
+        });
+    } catch (e) {
+        res.status(400).json({ success: false, message: `Gagal memverifikasi Passkey: ${e.message}` });
+    }
+});
+
+app.post('/api/auth/passkey/delete', (req, res) => {
+    const { token, id } = req.body;
+    const session = accounts.tokens[token];
+    if (!session) return res.status(403).json({ success: false, message: 'Sesi tidak valid!' });
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return res.status(400).json({ success: false, message: 'ID Passkey tidak valid.' });
+
+    const beforeLen = passkeys.length;
+    passkeys = passkeys.filter(pk => !(pk.id === cleanId && pk.role === session.role && pk.username === session.username));
+    if (passkeys.length === beforeLen) {
+        return res.status(404).json({ success: false, message: 'Passkey tidak ditemukan atau bukan milik akun ini.' });
+    }
+    savePasskeys();
+    writeSystemLog('SECURITY-AUTH', 'PASSKEY-DELETED', { role: session.role, account: session.username });
+    res.json({
+        success: true,
+        message: 'Passkey berhasil dihapus dari akun Anda.',
+        passkeys: passkeys.filter(pk => pk.role === session.role && pk.username === session.username).map(formatPasskeyPublicSummary)
+    });
+});
+
+app.post('/api/auth/passkey/login/options', async (req, res) => {
+    const ctx = resolveWebAuthnContext(req);
+    if (!ctx.ok) return res.status(400).json({ success: false, message: ctx.message });
+
+    try {
+        cleanupExpiredPasskeyChallenges();
+        const cleanUsername = String(req.body.username || '').trim();
+        let matching = passkeys.filter(pk => pk.rpId === ctx.rpID);
+        if (cleanUsername) {
+            matching = matching.filter(pk => pk.username === cleanUsername);
+        }
+        if (matching.length === 0) {
+            return res.status(404).json({
+                success: false,
+                code: 'NO_PASSKEYS',
+                message: cleanUsername
+                    ? `Akun "${cleanUsername}" belum memiliki Passkey pada domain ini. Login dengan password terlebih dahulu lalu daftarkan Passkey di Pengaturan.`
+                    : 'Belum ada Passkey terdaftar pada domain ini. Masuk pakai password sekali lalu daftarkan Passkey di menu Pengaturan.'
+            });
+        }
+
+        const options = await generateAuthenticationOptions({
+            rpID: ctx.rpID,
+            allowCredentials: cleanUsername
+                ? matching.map(pk => ({ id: pk.id, transports: Array.isArray(pk.transports) ? pk.transports : [] }))
+                : undefined,
+            userVerification: 'preferred',
+            timeout: 60000
+        });
+
+        const challengeId = crypto.randomBytes(24).toString('hex');
+        passkeyChallenges.set(challengeId, {
+            challenge: options.challenge,
+            type: 'auth',
+            rpID: ctx.rpID,
+            origin: ctx.origin,
+            expectedUsername: cleanUsername || null,
+            expiresAt: Date.now() + 120000
+        });
+        res.json({ success: true, challengeId, options });
+    } catch (e) {
+        res.status(500).json({ success: false, message: `Gagal memulai login Passkey: ${e.message}` });
+    }
+});
+
+app.post('/api/auth/passkey/login/verify', async (req, res) => {
+    const { challengeId, response } = req.body;
+    const ctx = resolveWebAuthnContext(req);
+    if (!ctx.ok) return res.status(400).json({ success: false, message: ctx.message });
+
+    cleanupExpiredPasskeyChallenges();
+    const ch = passkeyChallenges.get(String(challengeId || ''));
+    passkeyChallenges.delete(String(challengeId || ''));
+    if (!ch || ch.type !== 'auth' || ch.expiresAt <= Date.now()) {
+        return res.status(400).json({ success: false, message: 'Tantangan login Passkey kedaluwarsa. Coba lagi.' });
+    }
+    if (ctx.origin !== ch.origin || ctx.rpID !== ch.rpID) {
+        return res.status(400).json({ success: false, message: 'Domain Origin tidak konsisten.' });
+    }
+    if (!response || typeof response !== 'object' || !response.id) {
+        return res.status(400).json({ success: false, message: 'Respons Passkey tidak valid.' });
+    }
+
+    const saved = passkeys.find(pk => pk.id === response.id && pk.rpId === ch.rpID);
+    if (!saved) {
+        return res.status(401).json({ success: false, message: 'Passkey tidak dikenali di server atau sudah dicabut.' });
+    }
+    if (ch.expectedUsername && saved.username !== ch.expectedUsername) {
+        return res.status(401).json({ success: false, message: 'Passkey tidak cocok dengan username yang dipilih.' });
+    }
+    if (saved.role !== 'admin' && !accounts.customers[saved.username]) {
+        return res.status(401).json({ success: false, message: 'Akun pemilik Passkey sudah tidak tersedia.' });
+    }
+
+    try {
+        const verification = await verifyAuthenticationResponse({
+            response,
+            expectedChallenge: ch.challenge,
+            expectedOrigin: ch.origin,
+            expectedRPID: ch.rpID,
+            credential: {
+                id: saved.id,
+                publicKey: new Uint8Array(Buffer.from(saved.publicKey, 'base64url')),
+                counter: Number(saved.counter) || 0,
+                transports: Array.isArray(saved.transports) ? saved.transports : []
+            },
+            requireUserVerification: false
+        });
+        if (!verification.verified) {
+            return res.status(401).json({ success: false, message: 'Verifikasi tanda tangan Passkey gagal.' });
+        }
+
+        if (verification.authenticationInfo) {
+            saved.counter = Number(verification.authenticationInfo.newCounter) || saved.counter;
+            saved.backedUp = Boolean(verification.authenticationInfo.credentialBackedUp);
+        }
+        saved.lastUsedAt = new Date().toISOString();
+        savePasskeys();
+
+        const secureToken = crypto.randomBytes(32).toString('hex');
+        const tokenKeys = Object.keys(accounts.tokens);
+        if (tokenKeys.length > 100) {
+            tokenKeys.slice(0, tokenKeys.length - 100).forEach(k => delete accounts.tokens[k]);
+        }
+        accounts.tokens[secureToken] = { role: saved.role, username: saved.username };
+        saveAccounts();
+        writeSystemLog('SECURITY-AUTH', 'PASSKEY-LOGIN-SUCCESS', { role: saved.role, account: saved.username, label: saved.label, rpId: ch.rpID });
+
+        res.json({ success: true, role: saved.role, username: saved.username, token: secureToken });
+    } catch (e) {
+        res.status(401).json({ success: false, message: `Autentikasi Passkey gagal: ${e.message}` });
+    }
+});
+
 // ================= WEB LOG STREAM LITE =================
 app.post('/api/log/read-stream', (req, res) => {
     try {
@@ -2375,7 +2869,7 @@ app.post('/api/log/read-stream', (req, res) => {
     } catch (e) { res.json({ success: false, message: e.message }); }
 });
 
-// ================= REMOTE TERMINAL DEBIAN 13 (ADMIN ONLY, WEBSOCKET PTY) =================
+// ================= REMOTE TERMINAL DEBIAN 13 & SSH CEPAT (ADMIN ONLY, WEBSOCKET PTY) =================
 const terminalTickets = new Map();
 const activeTerminalSessions = new Set();
 const MAX_TERMINAL_SESSIONS = 5;
@@ -2387,7 +2881,26 @@ function cleanupExpiredTerminalTickets() {
     }
 }
 
-function getTerminalRuntimeTarget() {
+function validateSshTargetInput(rawTarget) {
+    if (!rawTarget || typeof rawTarget !== 'object') return null;
+    const username = String(rawTarget.username || '').trim();
+    const host = String(rawTarget.host || '').trim();
+    const portNum = rawTarget.port !== undefined && rawTarget.port !== '' ? parseInt(rawTarget.port, 10) : 22;
+    const label = String(rawTarget.label || '').replace(/[\r\n\0]/g, ' ').trim().slice(0, 40);
+
+    if (!/^[a-zA-Z0-9._-]{1,32}$/.test(username)) {
+        return { error: 'Username SSH tidak valid (gunakan huruf, angka, titik, underscore, atau strip).' };
+    }
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9.:-]{0,127}$/.test(host)) {
+        return { error: 'Host atau IP SSH tidak valid.' };
+    }
+    if (!Number.isFinite(portNum) || portNum < 1 || portNum > 65535) {
+        return { error: 'Port SSH harus di antara 1 sampai 65535.' };
+    }
+    return { username, host, port: portNum, label };
+}
+
+function getTerminalRuntimeTarget(sshConfig = null) {
     const inContainer = fs.existsSync('/.dockerenv');
     const isRoot = typeof process.getuid === 'function' ? process.getuid() === 0 : false;
     const pid1Ok = isHostPid1Accessible();
@@ -2396,6 +2909,24 @@ function getTerminalRuntimeTarget() {
     const pythonPath = pythonBins.find(p => {
         try { return fs.existsSync(p); } catch (e) { return false; }
     }) || null;
+
+    if (sshConfig) {
+        const sshArgs = [
+            'ssh',
+            '-tt',
+            '-o', 'StrictHostKeyChecking=accept-new',
+            '-p', String(sshConfig.port || 22),
+            '--',
+            `${sshConfig.username}@${sshConfig.host}`
+        ];
+        const useHostNs = inContainer && isRoot && pid1Ok && (fs.existsSync('/host/fs/usr/bin/ssh') || fs.existsSync('/host/fs/bin/ssh'));
+        return {
+            mode: 'ssh-remote',
+            hostLabel: `SSH: ${sshConfig.username}@${sshConfig.host}:${sshConfig.port || 22}`,
+            pythonPath,
+            targetCmd: useHostNs ? ['nsenter', '-t', '1', '-m', '-u', '-n', '-i', ...sshArgs] : sshArgs
+        };
+    }
 
     if (inContainer && isRoot && pid1Ok) {
         const hostShell = fs.existsSync('/host/fs/bin/bash') ? '/bin/bash' : '/bin/sh';
@@ -2420,8 +2951,64 @@ function getTerminalRuntimeTarget() {
     };
 }
 
-app.post('/api/system/terminal/ticket', (req, res) => {
+app.post('/api/system/ssh-profiles/list', (req, res) => {
     const { token } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+    res.json({ success: true, profiles: sshProfiles });
+});
+
+app.post('/api/system/ssh-profiles/save', (req, res) => {
+    const { token, id, label, username, host, port } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+    const validated = validateSshTargetInput({ label, username, host, port });
+    if (!validated || validated.error) {
+        return res.status(400).json({ success: false, message: (validated && validated.error) || 'Data SSH tidak valid.' });
+    }
+
+    const existingIdx = id ? sshProfiles.findIndex(p => p.id === id) : -1;
+    const entry = {
+        id: (existingIdx !== -1 ? id : crypto.randomBytes(6).toString('hex')),
+        label: validated.label || `${validated.username}@${validated.host}`,
+        username: validated.username,
+        host: validated.host,
+        port: validated.port
+    };
+
+    if (existingIdx !== -1) {
+        sshProfiles[existingIdx] = entry;
+    } else {
+        sshProfiles.push(entry);
+    }
+    saveSshProfiles();
+    writeSystemLog('SYSTEM-SSH', 'SSH-PROFILE-SAVE', { operator: session.username, target: `${entry.username}@${entry.host}:${entry.port}` });
+    res.json({ success: true, profile: entry, profiles: sshProfiles, message: `Profil SSH ${entry.username}@${entry.host} disimpan.` });
+});
+
+app.post('/api/system/ssh-profiles/delete', (req, res) => {
+    const { token, id } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    }
+    const cleanId = String(id || '').trim();
+    const beforeLen = sshProfiles.length;
+    sshProfiles = sshProfiles.filter(p => p.id !== cleanId);
+    if (sshProfiles.length === beforeLen) {
+        return res.status(404).json({ success: false, message: 'Profil SSH tidak ditemukan.' });
+    }
+    saveSshProfiles();
+    writeSystemLog('SYSTEM-SSH', 'SSH-PROFILE-DELETE', { operator: session.username, id: cleanId });
+    res.json({ success: true, profiles: sshProfiles, message: 'Profil SSH berhasil dihapus.' });
+});
+
+app.post('/api/system/terminal/ticket', (req, res) => {
+    const { token, sshProfileId, sshTarget } = req.body;
     const session = accounts.tokens[token];
     if (!session || session.role !== 'admin') {
         return res.status(403).json({ success: false, message: 'Akses ditolak! Hanya Admin yang diizinkan membuka terminal server.' });
@@ -2430,12 +3017,29 @@ app.post('/api/system/terminal/ticket', (req, res) => {
     if (activeTerminalSessions.size >= MAX_TERMINAL_SESSIONS) {
         return res.status(429).json({ success: false, message: `Maksimum ${MAX_TERMINAL_SESSIONS} sesi terminal aktif tercapai.` });
     }
+
+    let sshConfig = null;
+    if (sshProfileId) {
+        const found = sshProfiles.find(p => p.id === String(sshProfileId).trim());
+        if (!found) {
+            return res.status(404).json({ success: false, message: 'Profil SSH tidak ditemukan.' });
+        }
+        sshConfig = { username: found.username, host: found.host, port: found.port || 22, label: found.label };
+    } else if (sshTarget) {
+        const validated = validateSshTargetInput(sshTarget);
+        if (!validated || validated.error) {
+            return res.status(400).json({ success: false, message: (validated && validated.error) || 'Target SSH tidak valid.' });
+        }
+        sshConfig = validated;
+    }
+
     const ticket = crypto.randomBytes(32).toString('hex');
     terminalTickets.set(ticket, {
         username: session.username,
-        expiresAt: Date.now() + 30000
+        expiresAt: Date.now() + 30000,
+        sshConfig
     });
-    const target = getTerminalRuntimeTarget();
+    const target = getTerminalRuntimeTarget(sshConfig);
     res.json({
         success: true,
         ticket,
@@ -2501,7 +3105,7 @@ server.on('upgrade', (req, socket, head) => {
 terminalWss.on('connection', (ws, req, ticketInfo, parsedUrl) => {
     const initCols = Math.max(20, Math.min(300, parseInt(parsedUrl.searchParams.get('cols'), 10) || 100));
     const initRows = Math.max(5, Math.min(120, parseInt(parsedUrl.searchParams.get('rows'), 10) || 28));
-    const target = getTerminalRuntimeTarget();
+    const target = getTerminalRuntimeTarget(ticketInfo.sshConfig || null);
     const ptyBridgePath = path.join(__dirname, 'pty_bridge.py');
     const usePythonPty = Boolean(target.pythonPath && fs.existsSync(ptyBridgePath));
 
@@ -2531,9 +3135,10 @@ terminalWss.on('connection', (ws, req, ticketInfo, parsedUrl) => {
 
     const sessionEntry = { ws, proc, username: ticketInfo.username };
     activeTerminalSessions.add(sessionEntry);
-    writeSystemLog('SYSTEM-TERMINAL', 'TERMINAL-SESSION-START', {
+    writeSystemLog('SYSTEM-TERMINAL', ticketInfo.sshConfig ? 'TERMINAL-SSH-START' : 'TERMINAL-SESSION-START', {
         operator: ticketInfo.username,
         mode: target.mode,
+        target: ticketInfo.sshConfig ? `${ticketInfo.sshConfig.username}@${ticketInfo.sshConfig.host}:${ticketInfo.sshConfig.port}` : 'host',
         ptyEngine: usePythonPty ? 'python-pty' : 'util-linux-script'
     });
 
