@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   hs-super-app:
     build: .
@@ -17,7 +15,7 @@ services:
       - /etc/hostname:/host/etc/hostname:ro
       - /:/host/fs:ro
       - /sys:/host/sys:ro
-      - /sys/devices/system/cpu:/host/sys/cpu
+      - /sys/devices/system/cpu:/host/cpu
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:

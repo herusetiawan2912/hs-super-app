@@ -1246,7 +1246,9 @@ function getHostCronJobs() {
 }
 
 function getCpuSysBaseDir() {
+    if (fs.existsSync('/host/cpu/cpu0')) return '/host/cpu';
     if (fs.existsSync('/host/sys/cpu/cpu0')) return '/host/sys/cpu';
+    if (fs.existsSync('/host/sys/devices/system/cpu/cpu0')) return '/host/sys/devices/system/cpu';
     if (fs.existsSync('/sys/devices/system/cpu/cpu0')) return '/sys/devices/system/cpu';
     return null;
 }
