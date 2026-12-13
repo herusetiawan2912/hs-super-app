@@ -623,15 +623,17 @@ app.post('/api/usermanager/delete', async (req, res) => {
 
 app.post('/api/admin/approve-voucher', (req, res) => {
     const { token, id, action } = req.body; const session = accounts.tokens[token]; if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
-    const idx = pendingVouchers.findIndex(pv => pv.name === id); if (idx === -1) return res.json({ success: false, message: 'Data tidak ditemukan!' }); const voucher = pendingVouchers[idx];
+    const idx = pendingVouchers.findIndex(pv => pv.name === id || pv.id === id); if (idx === -1) return res.json({ success: false, message: 'Data tidak ditemukan!' }); const voucher = pendingVouchers[idx];
     if (action === 'reject') { 
-        pendingVouchers = pendingVouchers.filter(pv => pv.name !== id); savePendingVouchers(); 
-        writeSystemLog("USERMANAGER-VOUCHER", "VOUCHER-REJECTED-BY-ADMIN", { voucher_name: id });
-        return res.json({ success: true, message: `Voucher "${voucher.name}" ditolak!` }); 
+        pendingVouchers = pendingVouchers.filter(pv => pv.name !== voucher.name); savePendingVouchers(); 
+        executionQueue = executionQueue.filter(q => !(q.name === voucher.name && q.action === 'insert'));
+        executionQueue.unshift({ action: 'kick_then_delete', name: voucher.name, reason: 'REJECTED-BY-ADMIN', owner: voucher.createdBy });
+        writeSystemLog("USERMANAGER-VOUCHER", "VOUCHER-REJECTED-BY-ADMIN", { voucher_name: voucher.name, owner: voucher.createdBy, mikrotik_queued: 'kick_then_delete' });
+        return res.json({ success: true, message: `Voucher "${voucher.name}" ditolak dan dimasukkan ke antrean hapus MikroTik!` }); 
     }
     if (action === 'approve') {
         executionQueue.push({ action: 'insert', name: voucher.name, password: voucher.password, profile: voucher.profile, comment: voucher.comment });
-        voucher.status = 'approved'; permissions.push(voucher); pendingVouchers = pendingVouchers.filter(pv => pv.name !== id); savePermissions(); savePendingVouchers();
+        voucher.status = 'approved'; permissions.push(voucher); pendingVouchers = pendingVouchers.filter(pv => pv.name !== voucher.name); savePermissions(); savePendingVouchers();
         writeSystemLog("USERMANAGER-VOUCHER", "VOUCHER-APPROVED-BY-ADMIN", voucher);
         return res.json({ success: true, message: `Voucher "${voucher.name}" disetujui!` });
     }
