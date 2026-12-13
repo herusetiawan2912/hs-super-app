@@ -1,4 +1,4 @@
-FROM node:18-alpine
+FROM node:20-alpine
 WORKDIR /app
 RUN apk add --no-cache util-linux python3 openssh-client
 COPY package*.json ./

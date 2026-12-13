@@ -3,6 +3,9 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+if (!globalThis.crypto && crypto.webcrypto) {
+    globalThis.crypto = crypto.webcrypto;
+}
 const os = require('os');
 const http = require('http');
 const { execFile, spawn } = require('child_process');
