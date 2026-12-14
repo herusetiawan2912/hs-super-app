@@ -8,6 +8,9 @@ if (!globalThis.crypto && crypto.webcrypto) {
 }
 const os = require('os');
 const http = require('http');
+const https = require('https');
+const net = require('net');
+const tls = require('tls');
 const { execFile, spawn } = require('child_process');
 const { WebSocketServer } = require('ws');
 const {
@@ -43,6 +46,7 @@ const MAC_HISTORY_FILE = path.join(DATA_DIR, 'mac_history.json');
 const SYSTEM_LOG_FILE = path.join(DATA_DIR, 'api_debug.log');
 const SSH_PROFILES_FILE = path.join(DATA_DIR, 'ssh_profiles.json');
 const PASSKEYS_FILE = path.join(DATA_DIR, 'passkeys.json');
+const MIKROTIK_CONFIG_FILE = path.join(DATA_DIR, 'mikrotik_config.json');
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
@@ -55,6 +59,16 @@ let payments = [];
 let macHistory = {};
 let sshProfiles = [];
 let passkeys = [];
+let mikrotikConfig = {
+    enabled: false,
+    mode: 'api',
+    host: '',
+    port: 8728,
+    username: '',
+    password: '',
+    wanInterface: 'ether1',
+    rejectUnauthorized: false
+};
 let executionQueue = []; 
 
 const writeBackupFileSync = (filePath, dataObj) => {
@@ -113,6 +127,18 @@ if (!Array.isArray(passkeys)) passkeys = [];
 const savePasskeys = () => {
     fs.writeFileSync(PASSKEYS_FILE, JSON.stringify(passkeys, null, 2));
     writeBackupFileSync(PASSKEYS_FILE, passkeys);
+};
+const loadedMktkCfg = loadJSONFileSync(MIKROTIK_CONFIG_FILE, null);
+if (loadedMktkCfg && typeof loadedMktkCfg === 'object') {
+    mikrotikConfig = {
+        ...mikrotikConfig,
+        ...loadedMktkCfg,
+        port: parseInt(loadedMktkCfg.port, 10) || 8728
+    };
+}
+const saveMikrotikConfig = () => {
+    fs.writeFileSync(MIKROTIK_CONFIG_FILE, JSON.stringify(mikrotikConfig, null, 2));
+    writeBackupFileSync(MIKROTIK_CONFIG_FILE, mikrotikConfig);
 };
 
 // Auto-recover accounts from local server backup if accounts.json was reset to trial-only during git pull / LFS pointer
@@ -2260,6 +2286,523 @@ app.post('/api/data/monitor', (req, res) => {
         serverTime: new Date().toISOString(),
         serverStartAnchor: '2020-08-01T00:00:00+07:00'
     });
+});
+
+// ================= MIKROTIK DIRECT TELEMETRY (ROUTEROS API & REST v7) =================
+const MIKROTIK_DEFAULT_PORTS = {
+    'api': 8728,
+    'api-ssl': 8729,
+    'rest-http': 80,
+    'rest-https': 443
+};
+let mikrotikTrafficHistory = [];
+let mikrotikTelemetryCache = { ts: 0, interfaceName: '', payload: null };
+
+function sanitizeMikrotikConfigForClient(cfg = mikrotikConfig) {
+    return {
+        enabled: Boolean(cfg.enabled),
+        mode: ['api', 'api-ssl', 'rest-http', 'rest-https'].includes(cfg.mode) ? cfg.mode : 'api',
+        host: String(cfg.host || ''),
+        port: parseInt(cfg.port, 10) || MIKROTIK_DEFAULT_PORTS[cfg.mode] || 8728,
+        username: String(cfg.username || ''),
+        hasPassword: Boolean(cfg.password && String(cfg.password).length > 0),
+        wanInterface: String(cfg.wanInterface || 'ether1'),
+        rejectUnauthorized: Boolean(cfg.rejectUnauthorized)
+    };
+}
+
+function encodeRouterOsLength(len) {
+    if (len < 0x80) return Buffer.from([len]);
+    if (len < 0x4000) {
+        const v = len | 0x8000;
+        return Buffer.from([(v >> 8) & 0xFF, v & 0xFF]);
+    }
+    if (len < 0x200000) {
+        const v = len | 0xC00000;
+        return Buffer.from([(v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF]);
+    }
+    if (len < 0x10000000) {
+        const v = len | 0xE0000000;
+        return Buffer.from([(v >>> 24) & 0xFF, (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF]);
+    }
+    return Buffer.from([0xF0, (len >>> 24) & 0xFF, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
+}
+
+function encodeRouterOsSentence(words) {
+    const chunks = [];
+    for (const w of words) {
+        const wb = Buffer.from(String(w), 'utf8');
+        chunks.push(encodeRouterOsLength(wb.length), wb);
+    }
+    chunks.push(Buffer.from([0]));
+    return Buffer.concat(chunks);
+}
+
+function decodeRouterOsLength(buf, offset) {
+    if (offset >= buf.length) return null;
+    const b0 = buf[offset];
+    if ((b0 & 0x80) === 0) return { length: b0, headerBytes: 1 };
+    if ((b0 & 0xC0) === 0x80) {
+        if (offset + 2 > buf.length) return null;
+        return { length: ((b0 & 0x3F) << 8) + buf[offset + 1], headerBytes: 2 };
+    }
+    if ((b0 & 0xE0) === 0xC0) {
+        if (offset + 3 > buf.length) return null;
+        return { length: ((b0 & 0x1F) << 16) + (buf[offset + 1] << 8) + buf[offset + 2], headerBytes: 3 };
+    }
+    if ((b0 & 0xF0) === 0xE0) {
+        if (offset + 4 > buf.length) return null;
+        return { length: (((b0 & 0x0F) << 24) >>> 0) + (buf[offset + 1] << 16) + (buf[offset + 2] << 8) + buf[offset + 3], headerBytes: 4 };
+    }
+    if (b0 === 0xF0) {
+        if (offset + 5 > buf.length) return null;
+        return { length: buf.readUInt32BE(offset + 1), headerBytes: 5 };
+    }
+    return { length: 0, headerBytes: 1 };
+}
+
+function parseRouterOsSentenceWords(words) {
+    const type = words[0] || '';
+    const data = {};
+    for (let i = 1; i < words.length; i++) {
+        const w = words[i];
+        if (w.startsWith('=')) {
+            const eqIdx = w.indexOf('=', 1);
+            if (eqIdx !== -1) {
+                data[w.slice(1, eqIdx)] = w.slice(eqIdx + 1);
+            } else {
+                data[w.slice(1)] = '';
+            }
+        }
+    }
+    return { type, data };
+}
+
+function routerOsApiExecute(cfg, commandsList, timeoutMs = 4200) {
+    return new Promise((resolve, reject) => {
+        const useSsl = cfg.mode === 'api-ssl';
+        const port = parseInt(cfg.port, 10) || (useSsl ? 8729 : 8728);
+        let settled = false;
+        let rxBuf = Buffer.alloc(0);
+        let currentWords = [];
+        let currentItems = [];
+        let pendingResolve = null;
+        let pendingReject = null;
+
+        const socket = useSsl
+            ? tls.connect({ host: cfg.host, port, rejectUnauthorized: Boolean(cfg.rejectUnauthorized) })
+            : net.createConnection({ host: cfg.host, port });
+
+        const cleanup = () => {
+            try { socket.setTimeout(0); } catch (e) {}
+            try { socket.destroy(); } catch (e) {}
+        };
+
+        const failAll = (err) => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            if (pendingReject) {
+                const fn = pendingReject;
+                pendingResolve = null;
+                pendingReject = null;
+                fn(err);
+            } else {
+                reject(err);
+            }
+        };
+
+        socket.setTimeout(timeoutMs);
+        socket.on('timeout', () => failAll(new Error(`Koneksi ke MikroTik ${cfg.host}:${port} timeout (${timeoutMs}ms). Pastikan layanan API & firewall mengizinkan koneksi.`)));
+        socket.on('error', (err) => failAll(new Error(`Gagal terhubung ke MikroTik ${cfg.host}:${port} (${err.code || err.message}).`)));
+
+        const handleSentence = (parsed) => {
+            if (!pendingResolve) return;
+            if (parsed.type === '!re') {
+                currentItems.push(parsed.data);
+            } else if (parsed.type === '!done') {
+                const resFn = pendingResolve;
+                const items = currentItems;
+                currentItems = [];
+                pendingResolve = null;
+                pendingReject = null;
+                resFn({ done: parsed.data, items });
+            } else if (parsed.type === '!trap' || parsed.type === '!fatal') {
+                const rejFn = pendingReject;
+                currentItems = [];
+                pendingResolve = null;
+                pendingReject = null;
+                rejFn(new Error(parsed.data.message || `RouterOS mengembalikan error (${parsed.type})`));
+            }
+        };
+
+        socket.on('data', (chunk) => {
+            rxBuf = Buffer.concat([rxBuf, chunk]);
+            let offset = 0;
+            while (offset < rxBuf.length) {
+                const hdr = decodeRouterOsLength(rxBuf, offset);
+                if (!hdr) break;
+                if (offset + hdr.headerBytes + hdr.length > rxBuf.length) break;
+                offset += hdr.headerBytes;
+                if (hdr.length === 0) {
+                    const parsed = parseRouterOsSentenceWords(currentWords);
+                    currentWords = [];
+                    handleSentence(parsed);
+                } else {
+                    currentWords.push(rxBuf.subarray(offset, offset + hdr.length).toString('utf8'));
+                    offset += hdr.length;
+                }
+            }
+            if (offset > 0) rxBuf = rxBuf.subarray(offset);
+        });
+
+        const sendCmd = (words) => new Promise((res, rej) => {
+            if (settled) return rej(new Error('Socket tertutup'));
+            currentItems = [];
+            pendingResolve = res;
+            pendingReject = rej;
+            socket.write(encodeRouterOsSentence(words));
+        });
+
+        socket.on(useSsl ? 'secureConnect' : 'connect', async () => {
+            try {
+                const loginRes = await sendCmd([
+                    '/login',
+                    `=name=${cfg.username}`,
+                    `=password=${cfg.password || ''}`
+                ]);
+                if (loginRes.done && loginRes.done.ret) {
+                    const chalBytes = Buffer.from(loginRes.done.ret, 'hex');
+                    const digest = crypto.createHash('md5')
+                        .update(Buffer.concat([Buffer.from([0]), Buffer.from(cfg.password || '', 'utf8'), chalBytes]))
+                        .digest('hex');
+                    await sendCmd([
+                        '/login',
+                        `=name=${cfg.username}`,
+                        `=response=00${digest}`
+                    ]);
+                }
+
+                const outputs = [];
+                for (const cmdWords of commandsList) {
+                    const res = await sendCmd(cmdWords);
+                    outputs.push(res.items);
+                }
+                try { socket.write(encodeRouterOsSentence(['/quit'])); } catch (e) {}
+                settled = true;
+                setTimeout(() => { try { socket.end(); socket.destroy(); } catch (e) {} }, 40);
+                resolve(outputs);
+            } catch (err) {
+                failAll(err);
+            }
+        });
+    });
+}
+
+function routerOsRestRequest(cfg, method, apiPath, bodyObj = null, timeoutMs = 4200) {
+    return new Promise((resolve, reject) => {
+        const useHttps = cfg.mode === 'rest-https';
+        const port = parseInt(cfg.port, 10) || (useHttps ? 443 : 80);
+        const transport = useHttps ? https : http;
+        const authToken = Buffer.from(`${cfg.username}:${cfg.password || ''}`, 'utf8').toString('base64');
+        const payload = bodyObj ? JSON.stringify(bodyObj) : null;
+
+        const reqOpts = {
+            hostname: cfg.host,
+            port,
+            path: apiPath,
+            method,
+            timeout: timeoutMs,
+            headers: {
+                'Authorization': `Basic ${authToken}`,
+                'Accept': 'application/json'
+            }
+        };
+        if (useHttps) reqOpts.rejectUnauthorized = Boolean(cfg.rejectUnauthorized);
+        if (payload) {
+            reqOpts.headers['Content-Type'] = 'application/json';
+            reqOpts.headers['Content-Length'] = Buffer.byteLength(payload);
+        }
+
+        const req = transport.request(reqOpts, (resp) => {
+            const chunks = [];
+            resp.on('data', c => chunks.push(c));
+            resp.on('end', () => {
+                const raw = Buffer.concat(chunks).toString('utf8');
+                if (resp.statusCode >= 400) {
+                    let errMsg = `HTTP ${resp.statusCode}`;
+                    try {
+                        const parsedErr = JSON.parse(raw);
+                        if (parsedErr && (parsedErr.detail || parsedErr.message)) {
+                            errMsg = parsedErr.detail || parsedErr.message;
+                        }
+                    } catch (e) {}
+                    return reject(new Error(`REST API MikroTik error: ${errMsg}`));
+                }
+                try {
+                    resolve(raw ? JSON.parse(raw) : {});
+                } catch (e) {
+                    reject(new Error('Respon REST API MikroTik bukan JSON valid.'));
+                }
+            });
+        });
+
+        req.on('timeout', () => {
+            req.destroy();
+            reject(new Error(`REST API MikroTik ${cfg.host}:${port} timeout (${timeoutMs}ms).`));
+        });
+        req.on('error', (err) => reject(new Error(`Gagal terhubung ke REST API MikroTik ${cfg.host}:${port} (${err.code || err.message}).`)));
+
+        if (payload) req.write(payload);
+        req.end();
+    });
+}
+
+function pickBestMikrotikInterface(interfaces, preferredName) {
+    if (!Array.isArray(interfaces) || interfaces.length === 0) return preferredName || 'ether1';
+    if (preferredName && interfaces.some(i => i.name === preferredName)) return preferredName;
+    const runningList = interfaces.filter(i => i.running && !i.disabled);
+    const pppoe = runningList.find(i => /pppoe/i.test(i.name) || /pppoe/i.test(i.type));
+    if (pppoe) return pppoe.name;
+    const wanNamed = runningList.find(i => /(wan|isp|indihome|biznet|ether1)/i.test(i.name));
+    if (wanNamed) return wanNamed.name;
+    return (runningList[0] || interfaces[0]).name;
+}
+
+async function fetchMikrotikRouterSnapshot(cfg, overrideInterface = '') {
+    const isRest = cfg.mode === 'rest-http' || cfg.mode === 'rest-https';
+    let resourceRaw = {};
+    let interfacesRaw = [];
+    let trafficRaw = {};
+    let activeInterface = String(overrideInterface || cfg.wanInterface || '').trim();
+
+    if (isRest) {
+        resourceRaw = await routerOsRestRequest(cfg, 'GET', '/rest/system/resource');
+        const ifList = await routerOsRestRequest(cfg, 'GET', '/rest/interface');
+        interfacesRaw = Array.isArray(ifList) ? ifList : [];
+    } else {
+        const [resList, ifList] = await routerOsApiExecute(cfg, [
+            ['/system/resource/print'],
+            ['/interface/print']
+        ]);
+        resourceRaw = (Array.isArray(resList) && resList[0]) || {};
+        interfacesRaw = Array.isArray(ifList) ? ifList : [];
+    }
+
+    const interfaces = interfacesRaw
+        .map(it => ({
+            name: String(it.name || ''),
+            type: String(it.type || ''),
+            running: it.running === true || it.running === 'true',
+            disabled: it.disabled === true || it.disabled === 'true',
+            rxByte: parseInt(it['rx-byte'] || 0, 10) || 0,
+            txByte: parseInt(it['tx-byte'] || 0, 10) || 0,
+            comment: String(it.comment || '')
+        }))
+        .filter(it => it.name);
+
+    activeInterface = pickBestMikrotikInterface(interfaces, activeInterface);
+
+    if (activeInterface) {
+        if (isRest) {
+            const trRes = await routerOsRestRequest(cfg, 'POST', '/rest/interface/monitor-traffic', {
+                interface: activeInterface,
+                once: ''
+            });
+            trafficRaw = Array.isArray(trRes) ? (trRes[0] || {}) : (trRes || {});
+        } else {
+            const [trList] = await routerOsApiExecute(cfg, [
+                ['/interface/monitor-traffic', `=interface=${activeInterface}`, '=once=']
+            ]);
+            trafficRaw = (Array.isArray(trList) && trList[0]) || {};
+        }
+    }
+
+    const totalMemory = parseInt(resourceRaw['total-memory'] || 0, 10) || 0;
+    const freeMemory = parseInt(resourceRaw['free-memory'] || 0, 10) || 0;
+    const usedMemory = Math.max(0, totalMemory - freeMemory);
+    const memoryPercent = totalMemory > 0 ? Number(((usedMemory / totalMemory) * 100).toFixed(1)) : 0;
+    const cpuLoad = Math.max(0, Math.min(100, parseInt(resourceRaw['cpu-load'] || 0, 10) || 0));
+    const rxBps = parseInt(trafficRaw['rx-bits-per-second'] || 0, 10) || 0;
+    const txBps = parseInt(trafficRaw['tx-bits-per-second'] || 0, 10) || 0;
+    const activeIfaceObj = interfaces.find(i => i.name === activeInterface) || null;
+
+    return {
+        router: {
+            boardName: String(resourceRaw['board-name'] || resourceRaw.platform || 'MikroTik RouterOS'),
+            version: String(resourceRaw.version || '-'),
+            architecture: String(resourceRaw['architecture-name'] || ''),
+            uptime: String(resourceRaw.uptime || '-'),
+            cpuLoad,
+            cpuCount: parseInt(resourceRaw['cpu-count'] || 1, 10) || 1,
+            cpuFrequency: parseInt(resourceRaw['cpu-frequency'] || 0, 10) || 0,
+            totalMemoryBytes: totalMemory,
+            freeMemoryBytes: freeMemory,
+            usedMemoryBytes: usedMemory,
+            memoryPercent
+        },
+        activeInterface,
+        interfaces,
+        traffic: {
+            rxBps,
+            txBps,
+            rxPps: parseInt(trafficRaw['rx-packets-per-second'] || 0, 10) || 0,
+            txPps: parseInt(trafficRaw['tx-packets-per-second'] || 0, 10) || 0,
+            totalRxBytes: activeIfaceObj ? activeIfaceObj.rxByte : 0,
+            totalTxBytes: activeIfaceObj ? activeIfaceObj.txByte : 0,
+            running: activeIfaceObj ? activeIfaceObj.running : false
+        }
+    };
+}
+
+app.post('/api/admin/mikrotik/config/get', (req, res) => {
+    const session = accounts.tokens[req.body.token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    return res.json({ success: true, config: sanitizeMikrotikConfigForClient() });
+});
+
+app.post('/api/admin/mikrotik/config/save', async (req, res) => {
+    const { token, enabled, mode, host, port, username, password, wanInterface, rejectUnauthorized, testConnection } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+
+    const cleanMode = ['api', 'api-ssl', 'rest-http', 'rest-https'].includes(mode) ? mode : 'api';
+    const cleanHost = String(host || '').trim();
+    const cleanPort = parseInt(port, 10) || MIKROTIK_DEFAULT_PORTS[cleanMode] || 8728;
+    const cleanUser = String(username || '').trim();
+    const cleanIface = String(wanInterface || '').trim() || 'ether1';
+    const nextEnabled = enabled !== false;
+
+    if (nextEnabled) {
+        if (!cleanHost || /[\s/\\?#]/.test(cleanHost)) {
+            return res.status(400).json({ success: false, message: 'IP / Hostname MikroTik tidak valid.' });
+        }
+        if (cleanPort < 1 || cleanPort > 65535) {
+            return res.status(400).json({ success: false, message: 'Port harus di antara 1 sampai 65535.' });
+        }
+        if (!cleanUser) {
+            return res.status(400).json({ success: false, message: 'Username login MikroTik wajib diisi.' });
+        }
+    }
+
+    const nextPassword = (password !== undefined && password !== null && String(password).length > 0)
+        ? String(password)
+        : (cleanHost === mikrotikConfig.host ? mikrotikConfig.password : String(password || ''));
+
+    const candidateConfig = {
+        enabled: nextEnabled,
+        mode: cleanMode,
+        host: cleanHost,
+        port: cleanPort,
+        username: cleanUser,
+        password: nextPassword,
+        wanInterface: cleanIface,
+        rejectUnauthorized: Boolean(rejectUnauthorized)
+    };
+
+    let testSnapshot = null;
+    if (testConnection && nextEnabled) {
+        try {
+            testSnapshot = await fetchMikrotikRouterSnapshot(candidateConfig, cleanIface);
+            if (testSnapshot.activeInterface) {
+                candidateConfig.wanInterface = testSnapshot.activeInterface;
+            }
+        } catch (err) {
+            return res.status(400).json({
+                success: false,
+                message: err.message || 'Gagal terhubung ke MikroTik.'
+            });
+        }
+    }
+
+    mikrotikConfig = candidateConfig;
+    mikrotikTrafficHistory = [];
+    mikrotikTelemetryCache = { ts: 0, interfaceName: '', payload: null };
+    saveMikrotikConfig();
+    writeSystemLog('MIKROTIK-CONFIG', 'UPDATE-CONFIG', {
+        operator: session.username,
+        enabled: mikrotikConfig.enabled,
+        mode: mikrotikConfig.mode,
+        host: mikrotikConfig.host,
+        port: mikrotikConfig.port,
+        wanInterface: mikrotikConfig.wanInterface,
+        tested: Boolean(testSnapshot)
+    });
+
+    return res.json({
+        success: true,
+        message: testSnapshot
+            ? `Terhubung ke ${testSnapshot.router.boardName} (RouterOS ${testSnapshot.router.version}) · Interface ${testSnapshot.activeInterface}`
+            : (nextEnabled ? 'Konfigurasi MikroTik disimpan.' : 'Pantauan langsung MikroTik dinonaktifkan.'),
+        config: sanitizeMikrotikConfigForClient(mikrotikConfig),
+        snapshot: testSnapshot
+    });
+});
+
+app.post('/api/admin/mikrotik/router-telemetry', async (req, res) => {
+    const { token, interface: reqIface, saveInterface, force } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+
+    const cfgSafe = sanitizeMikrotikConfigForClient(mikrotikConfig);
+    if (!mikrotikConfig.enabled || !mikrotikConfig.host || !mikrotikConfig.username) {
+        return res.json({
+            success: true,
+            configured: false,
+            connected: false,
+            config: cfgSafe,
+            history: []
+        });
+    }
+
+    const chosenInterface = String(reqIface || '').trim() || mikrotikConfig.wanInterface || 'ether1';
+    if (saveInterface && reqIface && chosenInterface !== mikrotikConfig.wanInterface) {
+        mikrotikConfig.wanInterface = chosenInterface;
+        saveMikrotikConfig();
+        mikrotikTrafficHistory = [];
+        mikrotikTelemetryCache = { ts: 0, interfaceName: '', payload: null };
+    }
+
+    const now = Date.now();
+    if (!force && mikrotikTelemetryCache.payload && mikrotikTelemetryCache.interfaceName === chosenInterface && (now - mikrotikTelemetryCache.ts) < 1600) {
+        return res.json(mikrotikTelemetryCache.payload);
+    }
+
+    try {
+        const snap = await fetchMikrotikRouterSnapshot(mikrotikConfig, chosenInterface);
+        mikrotikTrafficHistory.push({
+            ts: now,
+            rxBps: snap.traffic.rxBps,
+            txBps: snap.traffic.txBps,
+            cpuLoad: snap.router.cpuLoad
+        });
+        if (mikrotikTrafficHistory.length > 36) {
+            mikrotikTrafficHistory = mikrotikTrafficHistory.slice(-36);
+        }
+        const payload = {
+            success: true,
+            configured: true,
+            connected: true,
+            config: sanitizeMikrotikConfigForClient(mikrotikConfig),
+            router: snap.router,
+            activeInterface: snap.activeInterface,
+            interfaces: snap.interfaces,
+            traffic: snap.traffic,
+            history: mikrotikTrafficHistory,
+            fetchedAt: new Date(now).toISOString()
+        };
+        mikrotikTelemetryCache = { ts: now, interfaceName: chosenInterface, payload };
+        return res.json(payload);
+    } catch (err) {
+        return res.json({
+            success: true,
+            configured: true,
+            connected: false,
+            error: err.message || 'Gagal mengambil data dari MikroTik.',
+            config: cfgSafe,
+            history: mikrotikTrafficHistory
+        });
+    }
 });
 
 // ================= FINANCE PORTAL =================

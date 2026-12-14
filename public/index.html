@@ -472,6 +472,9 @@
                 <button type="button" id="btnInstallPwaSettings" onclick="triggerPwaInstall(); hideEl('settingsPanelModal');" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs">
                     <i class="fa-solid fa-download"></i> Install Aplikasi di Chrome
                 </button>
+                <button type="button" id="btnOpenMikrotikSettings" onclick="openMikrotikConfigModal(); hideEl('settingsPanelModal');" class="w-full bg-sky-600/12 hover:bg-sky-600 hover:text-white text-sky-700 border border-sky-500/25 font-semibold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs admin-only hidden">
+                    <i class="fa-solid fa-network-wired"></i> Koneksi Router MikroTik
+                </button>
                 <button type="button" id="btnOpenSystemLogs" onclick="bukaModalLogTraceManual(); hideEl('settingsPanelModal');" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs admin-only hidden">
                     <i class="fa-solid fa-terminal"></i> Buka Full Logs Trace
                 </button>
@@ -558,6 +561,111 @@
                     <div id="passkeyListContainer" class="space-y-2 max-h-60 overflow-y-auto pr-0.5">
                         <div class="text-xs text-slate-400 py-4 text-center">Memuat daftar Passkey...</div>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL KONEKSI ROUTER MIKROTIK & PANDUAN -->
+    <div id="mikrotikConfigModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('mikrotikConfigModal')">
+        <div class="liquid-glass-strong w-full max-w-xl rounded-[24px] overflow-hidden flex flex-col max-h-[90vh]" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 border-b border-slate-900/10 flex justify-between items-center gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-sky-500/12 border border-sky-500/25 text-sky-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-network-wired text-sm"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="font-semibold text-sm text-slate-900">Hubungkan Router MikroTik</h3>
+                        <p class="text-[11px] text-slate-500 truncate">Ambil trafik internet &amp; penggunaan CPU langsung dari RouterOS</p>
+                    </div>
+                </div>
+                <button type="button" onclick="hideEl('mikrotikConfigModal')" class="w-8 h-8 rounded-xl text-slate-500 hover:bg-white/70 flex items-center justify-center transition-colors shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4">
+                <div id="mktkCfgErrorBox" class="hidden p-3 rounded-xl bg-red-500/10 border border-red-500/25 text-red-700 text-xs font-medium flex items-start gap-2">
+                    <i class="fa-solid fa-circle-xmark mt-0.5 shrink-0"></i>
+                    <span id="mktkCfgErrorText">Gagal terhubung ke router.</span>
+                </div>
+
+                <form id="mikrotikConfigForm" onsubmit="saveMikrotikConfig(event)" class="space-y-3.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="sm:col-span-2">
+                            <label for="mktkCfgMode" class="block text-xs font-semibold text-slate-700 mb-1">Protokol Koneksi</label>
+                            <select id="mktkCfgMode" onchange="onMikrotikModeChange()" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                                <option value="api">RouterOS API · Port 8728 (Semua MikroTik v6 &amp; v7)</option>
+                                <option value="api-ssl">RouterOS API SSL · Port 8729</option>
+                                <option value="rest-http">REST API HTTP · Port 80 (Khusus v7.1+)</option>
+                                <option value="rest-https">REST API HTTPS · Port 443 (Khusus v7.1+)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="mktkCfgPort" class="block text-xs font-semibold text-slate-700 mb-1">Port</label>
+                            <input type="number" id="mktkCfgPort" value="8728" min="1" max="65535" required class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono text-slate-900 outline-none tabular-nums">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="mktkCfgHost" class="block text-xs font-semibold text-slate-700 mb-1">IP Address Router MikroTik</label>
+                            <input type="text" id="mktkCfgHost" required placeholder="cth: 192.168.88.1 atau 129.14.12.1" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono text-slate-900 outline-none">
+                        </div>
+                        <div>
+                            <label for="mktkCfgIface" class="block text-xs font-semibold text-slate-700 mb-1">Interface Internet (WAN)</label>
+                            <input type="text" id="mktkCfgIface" value="ether1" placeholder="cth: ether1 atau pppoe-out1" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono text-slate-900 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="mktkCfgUser" class="block text-xs font-semibold text-slate-700 mb-1">Username RouterOS</label>
+                            <input type="text" id="mktkCfgUser" required placeholder="cth: monitor" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono text-slate-900 outline-none">
+                        </div>
+                        <div>
+                            <label for="mktkCfgPass" class="block text-xs font-semibold text-slate-700 mb-1">Password RouterOS</label>
+                            <div class="relative">
+                                <input type="password" id="mktkCfgPass" placeholder="Password user MikroTik" class="liquid-input w-full rounded-xl pl-3 pr-9 py-2 text-xs text-slate-900 outline-none">
+                                <button type="button" onclick="togglePasswordVisibility('mktkCfgPass', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1" aria-label="Tampilkan password">
+                                    <i class="fa-regular fa-eye text-xs"></i>
+                                </button>
+                            </div>
+                            <p id="mktkCfgPassHint" class="hidden text-[10px] text-emerald-700 mt-1">Password sudah tersimpan. Kosongkan jika tidak ingin mengubahnya.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <button type="button" id="btnDisableMikrotikCfg" onclick="disableMikrotikIntegration()" class="hidden px-3 py-2 text-xs font-semibold text-red-700 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-600 hover:text-white transition-colors">
+                            Nonaktifkan
+                        </button>
+                        <div class="flex items-center gap-2 ml-auto">
+                            <button type="button" onclick="hideEl('mikrotikConfigModal')" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white/75 border border-slate-200 rounded-xl hover:bg-white transition-colors">Batal</button>
+                            <button type="submit" id="btnSaveMikrotikCfg" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors shadow-xs disabled:opacity-50">
+                                <i class="fa-solid fa-plug-circle-check mr-1.5"></i>Tes &amp; Simpan Koneksi
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- PANDUAN STEP-BY-STEP DI MIKROTIK -->
+                <div class="rounded-2xl bg-slate-900/[0.035] border border-slate-900/8 p-4 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                            <i class="fa-solid fa-book-open text-blue-600"></i>
+                            <span>Cara Mengaktifkan di MikroTik (Winbox → New Terminal)</span>
+                        </h4>
+                        <button type="button" onclick="copyMikrotikGuideCommand()" class="px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-lg hover:bg-blue-600 hover:text-white transition-colors whitespace-nowrap">
+                            <i class="fa-regular fa-copy mr-1"></i>Salin Perintah
+                        </button>
+                    </div>
+                    <ol class="text-[11px] text-slate-600 space-y-1 list-decimal list-inside leading-relaxed">
+                        <li>Buka <strong>Winbox</strong> lalu pilih menu <strong>New Terminal</strong> dan jalankan 2 baris perintah berikut:</li>
+                    </ol>
+                    <pre id="mktkGuideCliSnippet" class="rounded-xl bg-slate-950 text-emerald-400 font-mono text-[11px] p-3 overflow-x-auto leading-relaxed select-all">/ip service set api disabled=no port=8728
+/user add name=monitor group=read password=PasswordMonitor123</pre>
+                    <ol start="2" class="text-[11px] text-slate-600 space-y-1 list-decimal list-inside leading-relaxed">
+                        <li>Isi IP MikroTik (gateway jaringan Anda), username <code class="font-mono text-slate-800">monitor</code>, dan password di atas ke form lalu tekan <strong>Tes &amp; Simpan Koneksi</strong>.</li>
+                        <li>Jika firewall MikroTik memblokir port <code class="font-mono text-slate-800">8728</code>, izinkan akses dari IP server Debian pada <em>IP → Firewall → Filter Rules</em> (chain <code class="font-mono text-slate-800">input</code>).</li>
+                    </ol>
                 </div>
             </div>
         </div>
@@ -844,6 +952,133 @@
                         <div class="p-4 sm:px-5">
                             <span class="text-xs text-slate-500 block mb-1">Biaya Bulanan</span>
                             <span id="sumHargaBulanan" class="font-mono font-semibold text-sm text-slate-900 tabular-nums">Rp 0</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- MIKROTIK LIVE INTERNET TRAFFIC & CPU DASHBOARD (ADMIN ONLY) -->
+                <section id="mikrotikLiveTelemetrySection" class="admin-only hidden liquid-glass rounded-[24px] overflow-hidden">
+                    <div class="px-5 py-3.5 border-b border-slate-900/8 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-sky-500/12 border border-sky-500/25 text-sky-600 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-network-wired text-sm"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-sm font-bold text-slate-900">Trafik Internet &amp; CPU MikroTik</h3>
+                                    <span id="mktkStatusDot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                                    <span id="mktkStatusBadge" class="text-[11px] font-mono font-semibold text-slate-500">Belum Terhubung</span>
+                                </div>
+                                <p id="mktkRouterIdentity" class="text-xs text-slate-500 mt-0.5 truncate tabular-nums">Hubungkan router MikroTik untuk memantau kecepatan internet WAN &amp; beban CPU secara langsung.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <select id="mktkWanSelect" onchange="switchMikrotikWanInterface(this.value)" class="hidden liquid-input rounded-xl px-3 py-1.5 text-xs font-mono font-medium text-slate-700 outline-none" title="Pilih Interface Internet (WAN)"></select>
+                            <button type="button" id="btnRefreshMikrotik" onclick="fetchMikrotikTelemetry(true)" class="hidden px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs">
+                                <i class="fa-solid fa-rotate mr-1"></i>Segarkan
+                            </button>
+                            <button type="button" onclick="openMikrotikConfigModal()" class="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
+                                <i class="fa-solid fa-sliders mr-1"></i>Atur Router
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Onboarding / Error State -->
+                    <div id="mktkOnboardingNotice" class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/30">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-blue-500/12 border border-blue-500/20 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fa-solid fa-circle-info text-sm"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div id="mktkOnboardingTitle" class="text-xs font-bold text-slate-900">Router MikroTik belum dihubungkan</div>
+                                <p id="mktkOnboardingDesc" class="text-xs text-slate-600 mt-1 leading-relaxed">
+                                    Panel ini dapat mengambil data kecepatan internet (Download/Upload) dan beban CPU langsung dari MikroTik menggunakan <strong>RouterOS API (Port 8728)</strong> tanpa perlu mengubah konfigurasi Laravel.
+                                </p>
+                            </div>
+                        </div>
+                        <button type="button" onclick="openMikrotikConfigModal()" class="px-4 py-2 text-xs font-semibold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-xl hover:bg-blue-600 hover:text-white transition-colors whitespace-nowrap shrink-0">
+                            <i class="fa-solid fa-plug mr-1.5"></i>Hubungkan &amp; Lihat Cara
+                        </button>
+                    </div>
+
+                    <!-- Connected Live Telemetry Body -->
+                    <div id="mktkLiveMetricsBody" class="hidden p-4 sm:p-5 space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="rounded-2xl bg-white/55 border border-white/90 p-4 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-arrow-down text-sky-600 text-[11px]"></i>Download Internet (Rx)
+                                    </span>
+                                    <span id="mktkActiveIfaceChip" class="text-[11px] font-mono font-semibold text-sky-700 dark:text-sky-400">ether1</span>
+                                </div>
+                                <div id="mktkRxSpeed" class="font-mono font-bold text-2xl text-slate-900 tabular-nums">0 Kbps</div>
+                                <div class="text-[11px] font-mono text-slate-500 flex items-center justify-between gap-2 tabular-nums">
+                                    <span id="mktkRxPps">0 pps</span>
+                                    <span>Total: <strong id="mktkRxTotal" class="text-slate-700">0 MB</strong></span>
+                                </div>
+                            </div>
+
+                            <div class="rounded-2xl bg-white/55 border border-white/90 p-4 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-arrow-up text-indigo-600 text-[11px]"></i>Upload Internet (Tx)
+                                    </span>
+                                    <span id="mktkIfaceLinkState" class="text-[11px] font-mono font-semibold text-emerald-700">Link Up</span>
+                                </div>
+                                <div id="mktkTxSpeed" class="font-mono font-bold text-2xl text-slate-900 tabular-nums">0 Kbps</div>
+                                <div class="text-[11px] font-mono text-slate-500 flex items-center justify-between gap-2 tabular-nums">
+                                    <span id="mktkTxPps">0 pps</span>
+                                    <span>Total: <strong id="mktkTxTotal" class="text-slate-700">0 MB</strong></span>
+                                </div>
+                            </div>
+
+                            <div class="rounded-2xl bg-white/55 border border-white/90 p-4 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-microchip text-rose-600 text-[11px]"></i>Penggunaan CPU MikroTik
+                                    </span>
+                                    <span id="mktkCpuDetail" class="text-[11px] font-mono text-slate-500 tabular-nums">1 Core</span>
+                                </div>
+                                <div class="flex items-baseline justify-between gap-2">
+                                    <span id="mktkCpuPercent" class="font-mono font-bold text-2xl text-slate-900 tabular-nums">0%</span>
+                                    <span id="mktkRamSummary" class="text-[11px] font-mono text-slate-600 tabular-nums">RAM: -</span>
+                                </div>
+                                <div class="w-full h-2 rounded-full bg-slate-900/8 dark:bg-white/10 overflow-hidden">
+                                    <div id="mktkCpuBar" class="h-full rounded-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Grafik Trafik Internet Real-Time -->
+                        <div class="rounded-2xl bg-white/45 border border-white/90 p-3.5 sm:p-4 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <div class="flex items-center gap-4 font-semibold">
+                                    <span class="flex items-center gap-1.5 text-slate-700">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span>Download (Rx)
+                                    </span>
+                                    <span class="flex items-center gap-1.5 text-slate-700">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block"></span>Upload (Tx)
+                                    </span>
+                                </div>
+                                <span id="mktkChartScaleMax" class="font-mono text-slate-500 tabular-nums">Skala Puncak: 1 Mbps</span>
+                            </div>
+                            <div class="w-full h-28 relative">
+                                <svg id="mktkTrafficChartSvg" viewBox="0 0 600 100" preserveAspectRatio="none" class="w-full h-full overflow-visible">
+                                    <defs>
+                                        <linearGradient id="mktkRxGrad" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.28" />
+                                            <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.0" />
+                                        </linearGradient>
+                                    </defs>
+                                    <line x1="0" y1="25" x2="600" y2="25" stroke="currentColor" class="text-slate-900/10 dark:text-white/10" stroke-dasharray="3 4" />
+                                    <line x1="0" y1="50" x2="600" y2="50" stroke="currentColor" class="text-slate-900/10 dark:text-white/10" stroke-dasharray="3 4" />
+                                    <line x1="0" y1="75" x2="600" y2="75" stroke="currentColor" class="text-slate-900/10 dark:text-white/10" stroke-dasharray="3 4" />
+                                    <path id="mktkRxAreaPath" d="" fill="url(#mktkRxGrad)" />
+                                    <polyline id="mktkRxLine" fill="none" stroke="#0EA5E9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="" />
+                                    <polyline id="mktkTxLine" fill="none" stroke="#6366F1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 2" points="" />
+                                </svg>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -1249,6 +1484,19 @@
 
                 <!-- TAB 1: MONITOR PERANGKAT HOTSPOT -->
                 <div id="content-monitor" class="tab-content hidden space-y-4">
+                    <div id="monitorMktkBanner" class="admin-only hidden liquid-glass rounded-[18px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <span class="font-semibold text-slate-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-network-wired text-sky-600"></i>
+                                <span id="monMktkRouterName">Router MikroTik</span>
+                            </span>
+                            <span class="text-slate-600 font-mono">CPU: <strong id="monMktkCpu" class="text-slate-900">--%</strong></span>
+                            <span class="text-slate-600 font-mono">WAN (<span id="monMktkIface">-</span>): <strong id="monMktkRx" class="text-sky-700 dark:text-sky-400">↓ -</strong> · <strong id="monMktkTx" class="text-indigo-700 dark:text-indigo-400">↑ -</strong></span>
+                        </div>
+                        <button type="button" onclick="openMikrotikConfigModal()" class="text-[11px] font-semibold text-blue-700 hover:underline whitespace-nowrap shrink-0">
+                            <i class="fa-solid fa-sliders mr-1"></i>Atur Koneksi MikroTik
+                        </button>
+                    </div>
                     <div class="liquid-glass rounded-[20px] p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div class="relative flex-1 max-w-md">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
@@ -3979,6 +4227,7 @@
             if (userRole === 'admin') {
                 fetchHostMetrics(false);
                 fetchHostCronJobs(false);
+                fetchMikrotikTelemetry(false);
             }
             if (!speedTestInitialDone) {
                 speedTestInitialDone = true;
@@ -3986,7 +4235,10 @@
             }
             pollTimer = setInterval(() => {
                 fetchMonitor();
-                if (userRole === 'admin') fetchHostMetrics(false);
+                if (userRole === 'admin') {
+                    fetchHostMetrics(false);
+                    fetchMikrotikTelemetry(false);
+                }
             }, 4000);
         }
 
@@ -4313,6 +4565,9 @@
             if ((t === 'home' || t === 'debian') && userRole === 'admin') {
                 fetchHostMetrics(false);
                 if (t === 'debian') fetchHostCronJobs(false);
+            }
+            if ((t === 'home' || t === 'monitor') && userRole === 'admin') {
+                fetchMikrotikTelemetry(false);
             }
             if (t === 'user-manager') resetMktkForm();
             if (t === 'users' && userRole === 'admin') loadWebUsers();
@@ -4716,6 +4971,299 @@
                 try { oldWs.close(); } catch (e) {}
                 setTerminalStatusUI('Terputus', 'text-slate-500', 'bg-slate-400');
                 if (showNotice && remoteTerm) remoteTerm.writeln('\r\n\x1b[33m[Koneksi terminal diputus]\x1b[0m');
+            }
+        }
+
+        // ================= MIKROTIK ROUTER LIVE TELEMETRY & SETUP =================
+        const MIKROTIK_MODE_PORTS = { 'api': 8728, 'api-ssl': 8729, 'rest-http': 80, 'rest-https': 443 };
+        let mikrotikCfgHasSavedPass = false;
+
+        function onMikrotikModeChange() {
+            const modeEl = el('mktkCfgMode');
+            const portEl = el('mktkCfgPort');
+            if (!modeEl || !portEl) return;
+            portEl.value = String(MIKROTIK_MODE_PORTS[modeEl.value] || 8728);
+        }
+
+        function copyMikrotikGuideCommand() {
+            const text = el('mktkGuideCliSnippet')?.textContent || '';
+            if (!text) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast('Perintah RouterOS berhasil disalin!', 'success'))
+                    .catch(() => showToast('Silakan pilih teks di kotak perintah lalu salin manual.', 'info'));
+            } else {
+                showToast('Silakan pilih teks di kotak perintah lalu salin manual.', 'info');
+            }
+        }
+
+        async function openMikrotikConfigModal() {
+            if (userRole !== 'admin') return;
+            if (el('mktkCfgErrorBox')) el('mktkCfgErrorBox').classList.add('hidden');
+            showEl('mikrotikConfigModal');
+            try {
+                const { ok, data } = await apiPost('/api/admin/mikrotik/config/get', { token: getAuthToken() });
+                if (ok && data && data.success && data.config) {
+                    const c = data.config;
+                    if (el('mktkCfgMode')) el('mktkCfgMode').value = c.mode || 'api';
+                    if (el('mktkCfgPort')) el('mktkCfgPort').value = String(c.port || MIKROTIK_MODE_PORTS[c.mode] || 8728);
+                    if (el('mktkCfgHost')) el('mktkCfgHost').value = c.host || '';
+                    if (el('mktkCfgUser')) el('mktkCfgUser').value = c.username || '';
+                    if (el('mktkCfgIface')) el('mktkCfgIface').value = c.wanInterface || 'ether1';
+                    if (el('mktkCfgPass')) el('mktkCfgPass').value = '';
+                    mikrotikCfgHasSavedPass = Boolean(c.hasPassword);
+                    if (el('mktkCfgPassHint')) el('mktkCfgPassHint').classList.toggle('hidden', !mikrotikCfgHasSavedPass);
+                    if (el('btnDisableMikrotikCfg')) el('btnDisableMikrotikCfg').classList.toggle('hidden', !c.enabled);
+                }
+            } catch (e) {}
+        }
+
+        async function saveMikrotikConfig(e) {
+            if (e) e.preventDefault();
+            const errBox = el('mktkCfgErrorBox');
+            const errText = el('mktkCfgErrorText');
+            const btn = el('btnSaveMikrotikCfg');
+            if (errBox) errBox.classList.add('hidden');
+
+            const mode = el('mktkCfgMode')?.value || 'api';
+            const port = parseInt(el('mktkCfgPort')?.value || '8728', 10) || 8728;
+            const host = (el('mktkCfgHost')?.value || '').trim();
+            const username = (el('mktkCfgUser')?.value || '').trim();
+            const password = el('mktkCfgPass')?.value || '';
+            const wanInterface = (el('mktkCfgIface')?.value || 'ether1').trim() || 'ether1';
+
+            const prevHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Menguji Koneksi...';
+            }
+
+            try {
+                const { ok, data } = await apiPost('/api/admin/mikrotik/config/save', {
+                    token: getAuthToken(),
+                    enabled: true,
+                    mode,
+                    port,
+                    host,
+                    username,
+                    password,
+                    wanInterface,
+                    testConnection: true
+                });
+                if (ok && data && data.success) {
+                    hideEl('mikrotikConfigModal');
+                    showToast(data.message || 'MikroTik berhasil dihubungkan!', 'success');
+                    fetchMikrotikTelemetry(true);
+                } else {
+                    const msg = (data && data.message) || 'Gagal terhubung ke MikroTik.';
+                    if (errText && errBox) {
+                        errText.textContent = msg;
+                        errBox.classList.remove('hidden');
+                    }
+                }
+            } catch (err) {
+                if (errText && errBox) {
+                    errText.textContent = 'Gagal menghubungi server aplikasi.';
+                    errBox.classList.remove('hidden');
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = prevHtml || '<i class="fa-solid fa-plug-circle-check mr-1.5"></i>Tes & Simpan Koneksi';
+                }
+            }
+        }
+
+        function disableMikrotikIntegration() {
+            showConfirmDialog({
+                title: 'Nonaktifkan Pantauan MikroTik',
+                message: 'Hentikan pengambilan data trafik internet dan CPU langsung dari router MikroTik?',
+                confirmLabel: 'Ya, Nonaktifkan',
+                danger: true,
+                onConfirm: async () => {
+                    const { ok, data } = await apiPost('/api/admin/mikrotik/config/save', {
+                        token: getAuthToken(),
+                        enabled: false,
+                        mode: el('mktkCfgMode')?.value || 'api',
+                        port: parseInt(el('mktkCfgPort')?.value || '8728', 10) || 8728,
+                        host: (el('mktkCfgHost')?.value || '').trim(),
+                        username: (el('mktkCfgUser')?.value || '').trim(),
+                        wanInterface: (el('mktkCfgIface')?.value || 'ether1').trim(),
+                        testConnection: false
+                    });
+                    if (ok && data && data.success) {
+                        hideEl('mikrotikConfigModal');
+                        showToast('Pantauan langsung MikroTik dinonaktifkan.', 'info');
+                        fetchMikrotikTelemetry(true);
+                    }
+                }
+            });
+        }
+
+        async function switchMikrotikWanInterface(ifaceName) {
+            if (!ifaceName || userRole !== 'admin') return;
+            try {
+                const { ok, data } = await apiPost('/api/admin/mikrotik/router-telemetry', {
+                    token: getAuthToken(),
+                    interface: ifaceName,
+                    saveInterface: true,
+                    force: true
+                });
+                if (ok && data) renderMikrotikTelemetryUI(data);
+            } catch (e) {}
+        }
+
+        function renderMikrotikTrafficChartSvg(history) {
+            const rxLine = el('mktkRxLine');
+            const txLine = el('mktkTxLine');
+            const rxArea = el('mktkRxAreaPath');
+            const scaleEl = el('mktkChartScaleMax');
+            if (!rxLine || !txLine || !rxArea) return;
+
+            const pts = Array.isArray(history) && history.length > 0 ? history : [{ rxBps: 0, txBps: 0 }];
+            const maxVal = Math.max(
+                1000000,
+                ...pts.map(p => Math.max(Number(p.rxBps) || 0, Number(p.txBps) || 0))
+            );
+            if (scaleEl) scaleEl.textContent = `Skala Puncak: ${formatSpeedBps(maxVal)}`;
+
+            const width = 600;
+            const height = 96;
+            const denom = Math.max(1, pts.length - 1);
+            const rxCoords = [];
+            const txCoords = [];
+
+            pts.forEach((p, idx) => {
+                const x = pts.length === 1 ? width : (idx / denom) * width;
+                const yRx = height - Math.max(2, Math.min(height - 4, ((Number(p.rxBps) || 0) / maxVal) * (height - 8)));
+                const yTx = height - Math.max(2, Math.min(height - 4, ((Number(p.txBps) || 0) / maxVal) * (height - 8)));
+                rxCoords.push(`${x.toFixed(1)},${yRx.toFixed(1)}`);
+                txCoords.push(`${x.toFixed(1)},${yTx.toFixed(1)}`);
+            });
+
+            if (pts.length === 1) {
+                rxCoords.unshift(`0,${rxCoords[0].split(',')[1]}`);
+                txCoords.unshift(`0,${txCoords[0].split(',')[1]}`);
+            }
+
+            rxLine.setAttribute('points', rxCoords.join(' '));
+            txLine.setAttribute('points', txCoords.join(' '));
+            rxArea.setAttribute('d', `M 0,${height} L ${rxCoords.join(' L ')} L ${width},${height} Z`);
+        }
+
+        function renderMikrotikTelemetryUI(d) {
+            const dot = el('mktkStatusDot');
+            const badge = el('mktkStatusBadge');
+            const ident = el('mktkRouterIdentity');
+            const wanSelect = el('mktkWanSelect');
+            const refreshBtn = el('btnRefreshMikrotik');
+            const onboarding = el('mktkOnboardingNotice');
+            const body = el('mktkLiveMetricsBody');
+
+            if (!d || !d.configured) {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+                if (badge) { badge.textContent = 'Belum Terhubung'; badge.className = 'text-[11px] font-mono font-semibold text-slate-500'; }
+                if (ident) ident.textContent = 'Hubungkan router MikroTik untuk memantau kecepatan internet WAN & beban CPU secara langsung.';
+                if (wanSelect) wanSelect.classList.add('hidden');
+                if (refreshBtn) refreshBtn.classList.add('hidden');
+                if (onboarding) onboarding.classList.remove('hidden');
+                if (body) body.classList.add('hidden');
+                if (el('mktkOnboardingTitle')) el('mktkOnboardingTitle').textContent = 'Router MikroTik belum dihubungkan';
+                if (el('mktkOnboardingDesc')) el('mktkOnboardingDesc').innerHTML = 'Panel ini dapat mengambil data kecepatan internet (Download/Upload) dan beban CPU langsung dari MikroTik menggunakan <strong>RouterOS API (Port 8728)</strong> tanpa perlu mengubah konfigurasi Laravel.';
+                if (el('monMktkRouterName')) el('monMktkRouterName').textContent = 'Router MikroTik (Belum Terhubung)';
+                if (el('monMktkCpu')) el('monMktkCpu').textContent = '--%';
+                if (el('monMktkIface')) el('monMktkIface').textContent = '-';
+                if (el('monMktkRx')) el('monMktkRx').textContent = '↓ -';
+                if (el('monMktkTx')) el('monMktkTx').textContent = '↑ -';
+                return;
+            }
+
+            if (!d.connected) {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-500 shrink-0';
+                if (badge) { badge.textContent = 'Gagal Terhubung'; badge.className = 'text-[11px] font-mono font-semibold text-red-600'; }
+                if (ident) ident.textContent = `${d.config?.host || '-'}:${d.config?.port || 8728} · Periksa koneksi atau firewall MikroTik`;
+                if (wanSelect) wanSelect.classList.add('hidden');
+                if (refreshBtn) refreshBtn.classList.remove('hidden');
+                if (onboarding) onboarding.classList.remove('hidden');
+                if (body) body.classList.add('hidden');
+                if (el('mktkOnboardingTitle')) el('mktkOnboardingTitle').textContent = `Tidak dapat terhubung ke ${d.config?.host || 'MikroTik'}`;
+                if (el('mktkOnboardingDesc')) el('mktkOnboardingDesc').textContent = d.error || 'Pastikan service API MikroTik aktif dan IP server diizinkan pada firewall router.';
+                return;
+            }
+
+            const r = d.router || {};
+            const t = d.traffic || {};
+            const activeIface = d.activeInterface || d.config?.wanInterface || 'ether1';
+
+            if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0';
+            if (badge) { badge.textContent = 'Live Terhubung'; badge.className = 'text-[11px] font-mono font-semibold text-emerald-700'; }
+            if (ident) ident.textContent = `${r.boardName || 'MikroTik'} · RouterOS v${r.version || '-'} · Uptime ${r.uptime || '-'} · ${d.config?.host || ''}`;
+            if (onboarding) onboarding.classList.add('hidden');
+            if (body) body.classList.remove('hidden');
+            if (refreshBtn) refreshBtn.classList.remove('hidden');
+
+            if (wanSelect && Array.isArray(d.interfaces) && d.interfaces.length > 0) {
+                wanSelect.classList.remove('hidden');
+                const currentOpts = Array.from(wanSelect.options).map(o => o.value).join('|');
+                const nextOpts = d.interfaces.map(i => i.name).join('|');
+                if (currentOpts !== nextOpts) {
+                    wanSelect.innerHTML = d.interfaces.map(i => {
+                        const stateTag = i.running ? '● ' : '○ ';
+                        return `<option value="${escapeHtml(i.name)}">${stateTag}${escapeHtml(i.name)}${i.type ? ` (${escapeHtml(i.type)})` : ''}</option>`;
+                    }).join('');
+                }
+                wanSelect.value = activeIface;
+            }
+
+            const rxLabel = formatSpeedBps(t.rxBps || 0);
+            const txLabel = formatSpeedBps(t.txBps || 0);
+            if (el('mktkActiveIfaceChip')) el('mktkActiveIfaceChip').textContent = activeIface;
+            if (el('mktkIfaceLinkState')) {
+                el('mktkIfaceLinkState').textContent = t.running ? 'Link Up' : 'Link Down';
+                el('mktkIfaceLinkState').className = `text-[11px] font-mono font-semibold ${t.running ? 'text-emerald-700' : 'text-amber-700'}`;
+            }
+            if (el('mktkRxSpeed')) el('mktkRxSpeed').textContent = rxLabel;
+            if (el('mktkTxSpeed')) el('mktkTxSpeed').textContent = txLabel;
+            if (el('mktkRxPps')) el('mktkRxPps').textContent = `${(Number(t.rxPps) || 0).toLocaleString('id-ID')} pps`;
+            if (el('mktkTxPps')) el('mktkTxPps').textContent = `${(Number(t.txPps) || 0).toLocaleString('id-ID')} pps`;
+            if (el('mktkRxTotal')) el('mktkRxTotal').textContent = formatBytesAll(t.totalRxBytes || 0);
+            if (el('mktkTxTotal')) el('mktkTxTotal').textContent = formatBytesAll(t.totalTxBytes || 0);
+
+            const cpuPct = Number(r.cpuLoad) || 0;
+            if (el('mktkCpuPercent')) el('mktkCpuPercent').textContent = `${cpuPct}%`;
+            applyGaugeColor(el('mktkCpuBar'), cpuPct, 'bg-blue-600');
+            if (el('mktkCpuDetail')) {
+                const freqTxt = r.cpuFrequency ? ` · ${r.cpuFrequency} MHz` : '';
+                el('mktkCpuDetail').textContent = `${r.cpuCount || 1} Core${freqTxt}`;
+            }
+            if (el('mktkRamSummary')) {
+                const usedMb = Math.round((Number(r.usedMemoryBytes) || 0) / (1024 * 1024));
+                const totalMb = Math.round((Number(r.totalMemoryBytes) || 0) / (1024 * 1024));
+                el('mktkRamSummary').textContent = totalMb > 0 ? `RAM: ${usedMb}/${totalMb} MB (${r.memoryPercent || 0}%)` : 'RAM: -';
+            }
+
+            if (el('monMktkRouterName')) el('monMktkRouterName').textContent = r.boardName || 'MikroTik';
+            if (el('monMktkCpu')) el('monMktkCpu').textContent = `${cpuPct}%`;
+            if (el('monMktkIface')) el('monMktkIface').textContent = activeIface;
+            if (el('monMktkRx')) el('monMktkRx').textContent = `↓ ${rxLabel}`;
+            if (el('monMktkTx')) el('monMktkTx').textContent = `↑ ${txLabel}`;
+
+            renderMikrotikTrafficChartSvg(d.history || []);
+        }
+
+        async function fetchMikrotikTelemetry(manual = false) {
+            if (userRole !== 'admin') return;
+            const btn = el('btnRefreshMikrotik');
+            if (manual && btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Memuat...';
+            try {
+                const { ok, data } = await apiPost('/api/admin/mikrotik/router-telemetry', {
+                    token: getAuthToken(),
+                    force: Boolean(manual)
+                });
+                if (ok && data) renderMikrotikTelemetryUI(data);
+            } catch (e) {}
+            finally {
+                if (manual && btn) btn.innerHTML = '<i class="fa-solid fa-rotate mr-1"></i>Segarkan';
             }
         }
 
