@@ -47,6 +47,7 @@ const SYSTEM_LOG_FILE = path.join(DATA_DIR, 'api_debug.log');
 const SSH_PROFILES_FILE = path.join(DATA_DIR, 'ssh_profiles.json');
 const PASSKEYS_FILE = path.join(DATA_DIR, 'passkeys.json');
 const MIKROTIK_CONFIG_FILE = path.join(DATA_DIR, 'mikrotik_config.json');
+const NEXTDNS_CONFIG_FILE = path.join(DATA_DIR, 'nextdns_config.json');
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
@@ -67,7 +68,14 @@ let mikrotikConfig = {
     username: '',
     password: '',
     wanInterface: 'ether1',
+    swapRxTx: true,
     rejectUnauthorized: false
+};
+let nextdnsConfig = {
+    enabled: false,
+    apiKey: '',
+    profileId: '',
+    profileName: ''
 };
 let executionQueue = []; 
 
@@ -133,12 +141,24 @@ if (loadedMktkCfg && typeof loadedMktkCfg === 'object') {
     mikrotikConfig = {
         ...mikrotikConfig,
         ...loadedMktkCfg,
-        port: parseInt(loadedMktkCfg.port, 10) || 8728
+        port: parseInt(loadedMktkCfg.port, 10) || 8728,
+        swapRxTx: loadedMktkCfg.swapRxTx === undefined ? true : Boolean(loadedMktkCfg.swapRxTx)
     };
 }
 const saveMikrotikConfig = () => {
     fs.writeFileSync(MIKROTIK_CONFIG_FILE, JSON.stringify(mikrotikConfig, null, 2));
     writeBackupFileSync(MIKROTIK_CONFIG_FILE, mikrotikConfig);
+};
+const loadedNextdnsCfg = loadJSONFileSync(NEXTDNS_CONFIG_FILE, null);
+if (loadedNextdnsCfg && typeof loadedNextdnsCfg === 'object') {
+    nextdnsConfig = {
+        ...nextdnsConfig,
+        ...loadedNextdnsCfg
+    };
+}
+const saveNextdnsConfig = () => {
+    fs.writeFileSync(NEXTDNS_CONFIG_FILE, JSON.stringify(nextdnsConfig, null, 2));
+    writeBackupFileSync(NEXTDNS_CONFIG_FILE, nextdnsConfig);
 };
 
 // Auto-recover accounts from local server backup if accounts.json was reset to trial-only during git pull / LFS pointer
@@ -2307,6 +2327,7 @@ function sanitizeMikrotikConfigForClient(cfg = mikrotikConfig) {
         username: String(cfg.username || ''),
         hasPassword: Boolean(cfg.password && String(cfg.password).length > 0),
         wanInterface: String(cfg.wanInterface || 'ether1'),
+        swapRxTx: cfg.swapRxTx === undefined ? true : Boolean(cfg.swapRxTx),
         rejectUnauthorized: Boolean(cfg.rejectUnauthorized)
     };
 }
@@ -2623,9 +2644,21 @@ async function fetchMikrotikRouterSnapshot(cfg, overrideInterface = '') {
     const usedMemory = Math.max(0, totalMemory - freeMemory);
     const memoryPercent = totalMemory > 0 ? Number(((usedMemory / totalMemory) * 100).toFixed(1)) : 0;
     const cpuLoad = Math.max(0, Math.min(100, parseInt(resourceRaw['cpu-load'] || 0, 10) || 0));
-    const rxBps = parseInt(trafficRaw['rx-bits-per-second'] || 0, 10) || 0;
-    const txBps = parseInt(trafficRaw['tx-bits-per-second'] || 0, 10) || 0;
+    const rawRxBps = parseInt(trafficRaw['rx-bits-per-second'] || 0, 10) || 0;
+    const rawTxBps = parseInt(trafficRaw['tx-bits-per-second'] || 0, 10) || 0;
+    const rawRxPps = parseInt(trafficRaw['rx-packets-per-second'] || 0, 10) || 0;
+    const rawTxPps = parseInt(trafficRaw['tx-packets-per-second'] || 0, 10) || 0;
     const activeIfaceObj = interfaces.find(i => i.name === activeInterface) || null;
+    const rawTotalRxBytes = activeIfaceObj ? activeIfaceObj.rxByte : 0;
+    const rawTotalTxBytes = activeIfaceObj ? activeIfaceObj.txByte : 0;
+    const swapDir = cfg.swapRxTx === undefined ? true : Boolean(cfg.swapRxTx);
+
+    const downloadBps = swapDir ? rawTxBps : rawRxBps;
+    const uploadBps = swapDir ? rawRxBps : rawTxBps;
+    const downloadPps = swapDir ? rawTxPps : rawRxPps;
+    const uploadPps = swapDir ? rawRxPps : rawTxPps;
+    const totalDownloadBytes = swapDir ? rawTotalTxBytes : rawTotalRxBytes;
+    const totalUploadBytes = swapDir ? rawTotalRxBytes : rawTotalTxBytes;
 
     return {
         router: {
@@ -2644,12 +2677,17 @@ async function fetchMikrotikRouterSnapshot(cfg, overrideInterface = '') {
         activeInterface,
         interfaces,
         traffic: {
-            rxBps,
-            txBps,
-            rxPps: parseInt(trafficRaw['rx-packets-per-second'] || 0, 10) || 0,
-            txPps: parseInt(trafficRaw['tx-packets-per-second'] || 0, 10) || 0,
-            totalRxBytes: activeIfaceObj ? activeIfaceObj.rxByte : 0,
-            totalTxBytes: activeIfaceObj ? activeIfaceObj.txByte : 0,
+            downloadBps,
+            uploadBps,
+            downloadPps,
+            uploadPps,
+            totalDownloadBytes,
+            totalUploadBytes,
+            rxBps: downloadBps,
+            txBps: uploadBps,
+            rawRxBps,
+            rawTxBps,
+            swapRxTx: swapDir,
             running: activeIfaceObj ? activeIfaceObj.running : false
         }
     };
@@ -2662,7 +2700,7 @@ app.post('/api/admin/mikrotik/config/get', (req, res) => {
 });
 
 app.post('/api/admin/mikrotik/config/save', async (req, res) => {
-    const { token, enabled, mode, host, port, username, password, wanInterface, rejectUnauthorized, testConnection } = req.body;
+    const { token, enabled, mode, host, port, username, password, wanInterface, swapRxTx, rejectUnauthorized, testConnection } = req.body;
     const session = accounts.tokens[token];
     if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
 
@@ -2672,6 +2710,7 @@ app.post('/api/admin/mikrotik/config/save', async (req, res) => {
     const cleanUser = String(username || '').trim();
     const cleanIface = String(wanInterface || '').trim() || 'ether1';
     const nextEnabled = enabled !== false;
+    const nextSwap = swapRxTx === undefined ? (mikrotikConfig.swapRxTx !== false) : Boolean(swapRxTx);
 
     if (nextEnabled) {
         if (!cleanHost || /[\s/\\?#]/.test(cleanHost)) {
@@ -2697,6 +2736,7 @@ app.post('/api/admin/mikrotik/config/save', async (req, res) => {
         username: cleanUser,
         password: nextPassword,
         wanInterface: cleanIface,
+        swapRxTx: nextSwap,
         rejectUnauthorized: Boolean(rejectUnauthorized)
     };
 
@@ -2726,6 +2766,7 @@ app.post('/api/admin/mikrotik/config/save', async (req, res) => {
         host: mikrotikConfig.host,
         port: mikrotikConfig.port,
         wanInterface: mikrotikConfig.wanInterface,
+        swapRxTx: mikrotikConfig.swapRxTx,
         tested: Boolean(testSnapshot)
     });
 
@@ -2740,7 +2781,7 @@ app.post('/api/admin/mikrotik/config/save', async (req, res) => {
 });
 
 app.post('/api/admin/mikrotik/router-telemetry', async (req, res) => {
-    const { token, interface: reqIface, saveInterface, force } = req.body;
+    const { token, interface: reqIface, saveInterface, swapRxTx, saveDirection, force } = req.body;
     const session = accounts.tokens[token];
     if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
 
@@ -2756,15 +2797,23 @@ app.post('/api/admin/mikrotik/router-telemetry', async (req, res) => {
     }
 
     const chosenInterface = String(reqIface || '').trim() || mikrotikConfig.wanInterface || 'ether1';
+    let configDirty = false;
     if (saveInterface && reqIface && chosenInterface !== mikrotikConfig.wanInterface) {
         mikrotikConfig.wanInterface = chosenInterface;
+        configDirty = true;
+    }
+    if (saveDirection && typeof swapRxTx === 'boolean' && swapRxTx !== Boolean(mikrotikConfig.swapRxTx)) {
+        mikrotikConfig.swapRxTx = swapRxTx;
+        configDirty = true;
+    }
+    if (configDirty) {
         saveMikrotikConfig();
         mikrotikTrafficHistory = [];
         mikrotikTelemetryCache = { ts: 0, interfaceName: '', payload: null };
     }
 
     const now = Date.now();
-    if (!force && mikrotikTelemetryCache.payload && mikrotikTelemetryCache.interfaceName === chosenInterface && (now - mikrotikTelemetryCache.ts) < 1600) {
+    if (!force && !configDirty && mikrotikTelemetryCache.payload && mikrotikTelemetryCache.interfaceName === chosenInterface && (now - mikrotikTelemetryCache.ts) < 1600) {
         return res.json(mikrotikTelemetryCache.payload);
     }
 
@@ -2772,8 +2821,10 @@ app.post('/api/admin/mikrotik/router-telemetry', async (req, res) => {
         const snap = await fetchMikrotikRouterSnapshot(mikrotikConfig, chosenInterface);
         mikrotikTrafficHistory.push({
             ts: now,
-            rxBps: snap.traffic.rxBps,
-            txBps: snap.traffic.txBps,
+            rxBps: snap.traffic.downloadBps,
+            txBps: snap.traffic.uploadBps,
+            downloadBps: snap.traffic.downloadBps,
+            uploadBps: snap.traffic.uploadBps,
             cpuLoad: snap.router.cpuLoad
         });
         if (mikrotikTrafficHistory.length > 36) {
@@ -2801,6 +2852,259 @@ app.post('/api/admin/mikrotik/router-telemetry', async (req, res) => {
             error: err.message || 'Gagal mengambil data dari MikroTik.',
             config: cfgSafe,
             history: mikrotikTrafficHistory
+        });
+    }
+});
+
+// ================= NEXTDNS INTERNET ACTIVITY LOGS PROXY =================
+function sanitizeNextdnsConfigForClient(cfg = nextdnsConfig) {
+    return {
+        enabled: Boolean(cfg.enabled),
+        hasApiKey: Boolean(cfg.apiKey && String(cfg.apiKey).length > 0),
+        profileId: String(cfg.profileId || ''),
+        profileName: String(cfg.profileName || '')
+    };
+}
+
+function nextdnsApiRequest(apiKey, apiPath, timeoutMs = 6000) {
+    return new Promise((resolve, reject) => {
+        if (!apiKey) return reject(new Error('API Key NextDNS belum diisi.'));
+        const req = https.request({
+            hostname: 'api.nextdns.io',
+            port: 443,
+            path: apiPath,
+            method: 'GET',
+            timeout: timeoutMs,
+            headers: {
+                'X-Api-Key': apiKey,
+                'Accept': 'application/json'
+            }
+        }, (resp) => {
+            const chunks = [];
+            resp.on('data', c => chunks.push(c));
+            resp.on('end', () => {
+                const raw = Buffer.concat(chunks).toString('utf8');
+                if (resp.statusCode === 401 || resp.statusCode === 403) {
+                    return reject(new Error('API Key NextDNS tidak valid atau tidak memiliki izin.'));
+                }
+                if (resp.statusCode === 404) {
+                    return reject(new Error('Profile ID NextDNS tidak ditemukan.'));
+                }
+                if (resp.statusCode >= 400) {
+                    let msg = `NextDNS API error (HTTP ${resp.statusCode})`;
+                    try {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && parsed.errors && parsed.errors[0] && parsed.errors[0].detail) {
+                            msg = parsed.errors[0].detail;
+                        }
+                    } catch (e) {}
+                    return reject(new Error(msg));
+                }
+                try {
+                    resolve(raw ? JSON.parse(raw) : {});
+                } catch (e) {
+                    reject(new Error('Respon NextDNS bukan JSON valid.'));
+                }
+            });
+        });
+
+        req.on('timeout', () => {
+            req.destroy();
+            reject(new Error(`Koneksi ke api.nextdns.io timeout (${timeoutMs}ms).`));
+        });
+        req.on('error', (err) => reject(new Error(`Gagal menghubungi api.nextdns.io (${err.code || err.message}).`)));
+        req.end();
+    });
+}
+
+app.post('/api/admin/nextdns/config/get', (req, res) => {
+    const session = accounts.tokens[req.body.token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    return res.json({ success: true, config: sanitizeNextdnsConfigForClient() });
+});
+
+app.post('/api/admin/nextdns/profiles', async (req, res) => {
+    const { token, apiKey } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+
+    const keyToUse = String(apiKey || '').trim() || nextdnsConfig.apiKey;
+    if (!keyToUse) {
+        return res.status(400).json({ success: false, message: 'Masukkan API Key NextDNS terlebih dahulu.' });
+    }
+    try {
+        const result = await nextdnsApiRequest(keyToUse, '/profiles');
+        const list = Array.isArray(result.data)
+            ? result.data.map(p => ({ id: String(p.id || ''), name: String(p.name || p.id || 'Profil') })).filter(p => p.id)
+            : [];
+        return res.json({ success: true, profiles: list });
+    } catch (err) {
+        return res.status(400).json({ success: false, message: err.message || 'Gagal mengambil daftar profil NextDNS.' });
+    }
+});
+
+app.post('/api/admin/nextdns/config/save', async (req, res) => {
+    const { token, enabled, apiKey, profileId } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+
+    const nextEnabled = enabled !== false;
+    const cleanProfileId = String(profileId || '').trim();
+    const nextKey = String(apiKey || '').trim() || nextdnsConfig.apiKey;
+
+    if (!nextEnabled) {
+        nextdnsConfig.enabled = false;
+        saveNextdnsConfig();
+        writeSystemLog('NEXTDNS-CONFIG', 'DISABLE-CONFIG', { operator: session.username });
+        return res.json({
+            success: true,
+            message: 'Integrasi NextDNS dinonaktifkan.',
+            config: sanitizeNextdnsConfigForClient()
+        });
+    }
+
+    if (!nextKey) {
+        return res.status(400).json({ success: false, message: 'API Key NextDNS wajib diisi.' });
+    }
+    if (!cleanProfileId || !/^[a-zA-Z0-9_-]{3,32}$/.test(cleanProfileId)) {
+        return res.status(400).json({ success: false, message: 'Profile ID NextDNS tidak valid (contoh: abc123).' });
+    }
+
+    let profileName = cleanProfileId;
+    try {
+        const profileData = await nextdnsApiRequest(nextKey, `/profiles/${encodeURIComponent(cleanProfileId)}`);
+        if (profileData && profileData.data && profileData.data.name) {
+            profileName = String(profileData.data.name);
+        }
+    } catch (err) {
+        return res.status(400).json({ success: false, message: err.message || 'Gagal memverifikasi akun NextDNS.' });
+    }
+
+    nextdnsConfig = {
+        enabled: true,
+        apiKey: nextKey,
+        profileId: cleanProfileId,
+        profileName
+    };
+    saveNextdnsConfig();
+    writeSystemLog('NEXTDNS-CONFIG', 'UPDATE-CONFIG', {
+        operator: session.username,
+        profileId: nextdnsConfig.profileId,
+        profileName: nextdnsConfig.profileName
+    });
+
+    return res.json({
+        success: true,
+        message: `Terhubung ke profil NextDNS "${profileName}" (${cleanProfileId})!`,
+        config: sanitizeNextdnsConfigForClient()
+    });
+});
+
+app.post('/api/admin/nextdns/logs', async (req, res) => {
+    const { token, status, search, device, from, limit, cursor } = req.body;
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+
+    const cfgSafe = sanitizeNextdnsConfigForClient();
+    if (!nextdnsConfig.enabled || !nextdnsConfig.apiKey || !nextdnsConfig.profileId) {
+        return res.json({
+            success: true,
+            configured: false,
+            config: cfgSafe,
+            logs: [],
+            summary: null,
+            nextCursor: null
+        });
+    }
+
+    const allowedFrom = new Set(['-1h', '-6h', '-24h', '-7d', '-30d']);
+    const cleanFrom = allowedFrom.has(String(from || '')) ? String(from) : '-6h';
+    const allowedStatus = new Set(['blocked', 'allowed', 'default', 'error']);
+    const cleanStatus = allowedStatus.has(String(status || '')) ? String(status) : '';
+    const cleanLimit = Math.max(10, Math.min(100, parseInt(limit, 10) || 50));
+    const cleanSearch = String(search || '').trim().slice(0, 120);
+    const cleanDevice = String(device || '').trim().slice(0, 64);
+    const cleanCursor = String(cursor || '').trim();
+
+    const params = new URLSearchParams();
+    params.set('from', cleanFrom);
+    params.set('sort', 'desc');
+    params.set('limit', String(cleanLimit));
+    if (cleanStatus) params.set('status', cleanStatus);
+    if (cleanSearch) params.set('search', cleanSearch);
+    if (cleanDevice) params.set('device', cleanDevice);
+    if (cleanCursor) params.set('cursor', cleanCursor);
+
+    const pidEnc = encodeURIComponent(nextdnsConfig.profileId);
+    try {
+        const requests = [
+            nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/logs?${params.toString()}`)
+        ];
+        if (!cleanCursor) {
+            requests.push(
+                nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/analytics/status?from=${encodeURIComponent(cleanFrom)}`)
+                    .catch(() => null)
+            );
+        }
+
+        const [logsRes, statusRes] = await Promise.all(requests);
+        const rawLogs = Array.isArray(logsRes && logsRes.data) ? logsRes.data : [];
+        const logs = rawLogs.map(item => ({
+            timestamp: item.timestamp || '',
+            domain: String(item.domain || ''),
+            root: String(item.root || ''),
+            status: String(item.status || 'default'),
+            protocol: String(item.protocol || ''),
+            encrypted: Boolean(item.encrypted),
+            clientIp: String(item.clientIp || ''),
+            client: String(item.client || ''),
+            device: item.device && typeof item.device === 'object'
+                ? {
+                    id: String(item.device.id || ''),
+                    name: String(item.device.name || ''),
+                    model: String(item.device.model || '')
+                }
+                : null,
+            reasons: Array.isArray(item.reasons)
+                ? item.reasons.map(r => String(r.name || r.id || '')).filter(Boolean)
+                : []
+        }));
+
+        let summary = null;
+        if (statusRes && Array.isArray(statusRes.data)) {
+            let total = 0;
+            let blocked = 0;
+            let allowed = 0;
+            let normal = 0;
+            statusRes.data.forEach(s => {
+                const q = parseInt(s.queries || 0, 10) || 0;
+                total += q;
+                if (s.status === 'blocked') blocked += q;
+                else if (s.status === 'allowed') allowed += q;
+                else normal += q;
+            });
+            summary = { total, blocked, allowed, normal };
+        }
+
+        const nextCursor = logsRes && logsRes.meta && logsRes.meta.pagination && logsRes.meta.pagination.cursor
+            ? String(logsRes.meta.pagination.cursor)
+            : null;
+
+        return res.json({
+            success: true,
+            configured: true,
+            config: cfgSafe,
+            logs,
+            summary,
+            nextCursor,
+            fetchedAt: new Date().toISOString()
+        });
+    } catch (err) {
+        return res.status(502).json({
+            success: false,
+            configured: true,
+            config: cfgSafe,
+            message: err.message || 'Gagal mengambil log aktivitas dari NextDNS.'
         });
     }
 });
