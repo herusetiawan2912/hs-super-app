@@ -765,6 +765,32 @@
 /certificate import file-name=cacert.pem passphrase=""
 /ip dns set use-doh-server="https://dns.nextdns.io/PROFILE_ID" verify-doh-certificate=yes allow-remote-requests=yes</pre>
                 </div>
+
+                <!-- API WEBSITE KHUSUS CUSTOMER -->
+                <div class="rounded-2xl bg-slate-900/[0.035] border border-slate-900/8 p-4 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                            <i class="fa-solid fa-code text-blue-600"></i>
+                            <span>API Integrasi Website Khusus Customer</span>
+                        </h4>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="copyTextValue(el('nextdnsCustomerApiKeyInput')?.value, 'API Key website customer disalin!')" class="px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-lg hover:bg-blue-600 hover:text-white transition-colors whitespace-nowrap">
+                                <i class="fa-regular fa-copy mr-1"></i>Salin Key
+                            </button>
+                            <button type="button" onclick="regenerateNextdnsCustomerApiKey()" class="px-2.5 py-1 text-[11px] font-semibold text-amber-800 bg-amber-500/12 border border-amber-500/25 rounded-lg hover:bg-amber-600 hover:text-white transition-colors whitespace-nowrap">
+                                <i class="fa-solid fa-arrows-rotate mr-1"></i>Reset Key
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-600 leading-relaxed">
+                        Gunakan API Key ini pada website khusus customer agar dapat membaca Profile NextDNS milik pelanggan, panduan konfigurasi DNS, dan memverifikasi status koneksi DNS.
+                    </p>
+                    <input type="text" id="nextdnsCustomerApiKeyInput" readonly value="-" class="liquid-input w-full rounded-xl px-3 py-2 text-[11px] font-mono text-slate-800 outline-none select-all">
+                    <pre id="nextdnsCustomerApiSnippet" class="rounded-xl bg-slate-950 text-sky-300 font-mono text-[10px] p-3 overflow-x-auto leading-relaxed select-all">GET  /api/integration/customer-nextdns?username=CUSTOMER_USERNAME
+POST /api/integration/customer-nextdns/verify
+GET  /api/integration/nextdns/profiles
+Header: X-Api-Key: &lt;API_KEY&gt;</pre>
+                </div>
             </div>
         </div>
     </div>
@@ -871,67 +897,95 @@
 
     <!-- APP WORKSPACE SHELL -->
     <div id="appShell" class="min-h-screen flex flex-col hidden max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 pt-2.5 sm:pt-3.5 pb-24 lg:pb-8 gap-3.5">
-        <!-- UNIFIED FLOATING LIQUID GLASS TOP BAR (SINGLE ROW, ZERO STACKING) -->
+        <!-- UNIFIED FLOATING LIQUID GLASS TOP BAR (CONTEXTUAL HOME / NETWORKING / SYSTEM) -->
         <header id="mainTopBar" class="h-14 lg:h-[60px] liquid-glass rounded-[20px] px-3.5 sm:px-5 flex items-center justify-between gap-2 xl:gap-4 sticky top-2.5 sm:top-3.5 z-40">
-            <!-- Zone 1: Brand Wordmark -->
-            <button type="button" onclick="switchTab('home')" class="flex items-center gap-2.5 min-w-0 shrink-0 text-left focus:outline-none">
-                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 text-white flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.45)] shrink-0">
-                    <span class="font-extrabold text-[11px] sm:text-xs tracking-tighter select-none">HS</span>
-                </div>
-                <span class="text-sm sm:text-[15px] font-bold tracking-tight text-slate-900 whitespace-nowrap">Administrator</span>
-            </button>
+            <!-- Zone 1: Brand Wordmark OR Contextual Back + Group Switch -->
+            <div class="flex items-center gap-2 min-w-0 shrink-0">
+                <button type="button" id="topBrandButton" onclick="switchTab('home')" class="flex items-center gap-2.5 min-w-0 shrink-0 text-left focus:outline-none">
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 text-white flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.45)] shrink-0">
+                        <span class="font-extrabold text-[11px] sm:text-xs tracking-tighter select-none">HS</span>
+                    </div>
+                    <span class="text-sm sm:text-[15px] font-bold tracking-tight text-slate-900 whitespace-nowrap">Administrator</span>
+                </button>
 
-            <!-- Zone 2: Grouped Desktop Glass Nav Bar (Home · MikroTik · Debian) -->
+                <!-- Contextual Top Bar Back & Quick Group Switch (Active when inside Networking or System) -->
+                <div id="topContextualBar" class="hidden items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="switchTab('home')" class="h-9 px-2.5 sm:px-3 rounded-xl text-xs font-semibold text-slate-700 bg-white/80 border border-white/90 hover:bg-white transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs" title="Kembali ke Home">
+                        <i class="fa-solid fa-arrow-left text-[11px] text-blue-600"></i>
+                        <span>Home</span>
+                    </button>
+                    <button type="button" id="topQuickSwitchSystem" onclick="switchTab('debian')" class="admin-only hidden h-9 px-2.5 sm:px-3 rounded-xl text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-600 hover:text-white transition-colors items-center gap-1.5 whitespace-nowrap shrink-0" title="Beralih langsung ke System">
+                        <i class="fa-brands fa-debian text-[11px]"></i>
+                        <span>System</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                    </button>
+                    <button type="button" id="topQuickSwitchNetworking" onclick="switchTab('monitor')" class="hidden h-9 px-2.5 sm:px-3 rounded-xl text-xs font-semibold text-sky-700 dark:text-sky-400 bg-sky-500/10 border border-sky-500/20 hover:bg-sky-600 hover:text-white transition-colors items-center gap-1.5 whitespace-nowrap shrink-0" title="Beralih langsung ke Networking">
+                        <i class="fa-solid fa-network-wired text-[11px]"></i>
+                        <span>Networking</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Zone 2: Desktop Contextual Glass Nav -->
             <nav class="hidden lg:flex items-center gap-1.5 xl:gap-2 shrink-0" aria-label="Navigasi Utama">
-                <!-- Home -->
-                <div id="nav-group-home" class="liquid-segment p-1 rounded-2xl flex items-center">
-                    <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-item px-2 xl:px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                <!-- Root Mode: Home · Networking · System -->
+                <div id="desktopRootNav" class="liquid-segment p-1 rounded-2xl flex items-center gap-1">
+                    <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-item px-3 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
                         <i class="fa-solid fa-house text-xs"></i>
                         <span>Home</span>
                     </button>
+                    <button type="button" onclick="switchTab('monitor')" id="nav-root-networking" class="nav-item px-3 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                        <i class="fa-solid fa-network-wired text-xs text-sky-600 dark:text-sky-400"></i>
+                        <span>Networking</span>
+                    </button>
+                    <button type="button" onclick="switchTab('debian')" id="nav-root-system" class="nav-item admin-only hidden px-3 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                        <i class="fa-brands fa-debian text-xs text-rose-600 dark:text-rose-400"></i>
+                        <span>System</span>
+                    </button>
                 </div>
 
-                <!-- Kelompok Fitur MikroTik & Hotspot -->
-                <div id="nav-group-mikrotik" class="nav-group liquid-segment p-1 rounded-2xl flex items-center gap-0.5 transition-colors">
-                    <span class="nav-group-badge inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 select-none border-r border-slate-900/10 mr-0.5 whitespace-nowrap shrink-0" title="Kelompok Fitur MikroTik &amp; Hotspot">
+                <!-- Networking Submenu Mode -->
+                <div id="nav-group-mikrotik" class="nav-group hidden liquid-segment p-1 rounded-2xl flex items-center gap-0.5 transition-colors">
+                    <span class="nav-group-badge inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 select-none border-r border-slate-900/10 mr-0.5 whitespace-nowrap shrink-0">
                         <i class="fa-solid fa-network-wired text-sky-600 dark:text-sky-400 text-[11px]"></i>
-                        <span class="hidden xl:inline">MikroTik</span>
+                        <span>Networking</span>
                     </span>
-                    <button type="button" onclick="switchTab('monitor')" id="nav-monitor" class="nav-item px-2 xl:px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                    <button type="button" onclick="switchTab('monitor')" id="nav-monitor" class="nav-item px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
                         <i class="fa-solid fa-desktop text-xs"></i>
                         <span>Monitor</span>
                     </button>
-                    <button type="button" onclick="switchTab('user-manager'); loadMktkUserManagerList();" id="nav-user-manager" class="nav-item px-2 xl:px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                    <button type="button" onclick="switchTab('user-manager'); loadMktkUserManagerList();" id="nav-user-manager" class="nav-item px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
                         <i class="fa-solid fa-ticket text-xs"></i>
                         <span>Voucher</span>
                     </button>
-                    <button type="button" onclick="switchTab('pembayaran-portal')" id="nav-pembayaran-portal" class="nav-item px-2 xl:px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                    <button type="button" onclick="switchTab('pembayaran-portal')" id="nav-pembayaran-portal" class="nav-item px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
                         <i class="fa-solid fa-receipt text-xs"></i>
                         <span>Pembayaran</span>
                     </button>
-                    <button type="button" onclick="switchTab('users')" id="nav-users" class="nav-item admin-only hidden px-2 xl:px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                    <button type="button" onclick="switchTab('users')" id="nav-users" class="nav-item admin-only hidden px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
                         <i class="fa-solid fa-users text-xs"></i>
                         <span>Pelanggan</span>
                     </button>
-                    <button type="button" onclick="switchTab('nextdns')" id="nav-nextdns" class="nav-item admin-only hidden px-2 xl:px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                    <button type="button" onclick="switchTab('nextdns')" id="nav-nextdns" class="nav-item admin-only hidden px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
                         <i class="fa-solid fa-shield-halved text-xs"></i>
                         <span>Log DNS</span>
                     </button>
                 </div>
 
-                <!-- Kelompok Fitur Debian (Linux) -->
+                <!-- System Submenu Mode -->
                 <div id="nav-group-debian" class="nav-group admin-only hidden liquid-segment p-1 rounded-2xl flex items-center gap-0.5 transition-colors">
-                    <span class="nav-group-badge inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 select-none border-r border-slate-900/10 mr-0.5 whitespace-nowrap shrink-0" title="Kelompok Fitur Server Debian (Linux)">
-                        <i class="fa-brands fa-debian text-rose-600 text-xs"></i>
-                        <span class="hidden xl:inline">Debian</span>
+                    <span class="nav-group-badge inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 select-none border-r border-slate-900/10 mr-0.5 whitespace-nowrap shrink-0">
+                        <i class="fa-brands fa-debian text-rose-600 dark:text-rose-400 text-xs"></i>
+                        <span>System</span>
                     </span>
-                    <button type="button" onclick="switchTab('debian')" id="nav-debian" class="nav-item px-2 xl:px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                    <button type="button" onclick="switchTab('debian')" id="nav-debian" class="nav-item px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
                         <i class="fa-solid fa-server text-xs"></i>
-                        <span>Server</span>
+                        <span>Server &amp; Docker</span>
                     </button>
-                    <button type="button" onclick="switchTab('terminal')" id="nav-terminal" class="nav-item px-2 xl:px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                    <button type="button" onclick="switchTab('terminal')" id="nav-terminal" class="nav-item px-2.5 py-1.5 rounded-xl text-xs xl:text-[13px] font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5">
                         <i class="fa-solid fa-terminal text-xs"></i>
-                        <span>Terminal</span>
+                        <span>Terminal &amp; SSH</span>
                     </button>
                 </div>
             </nav>
@@ -1058,6 +1112,63 @@
                     </div>
                 </section>
 
+                <!-- CUSTOMER NEXTDNS SETUP & VERIFICATION (CUSTOMER ONLY) -->
+                <section id="customerNextdnsCard" class="liquid-glass rounded-[24px] p-5 hidden space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-900/8">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl bg-indigo-500/12 border border-indigo-500/25 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-shield-halved text-base"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-sm font-bold text-slate-900">Konfigurasi DNS Aman (NextDNS)</h3>
+                                    <span id="custNdnsProfileBadge" class="text-[11px] font-mono font-semibold text-indigo-700 dark:text-indigo-400">Menunggu Admin</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-0.5 truncate">Terapkan DNS khusus akun Anda agar terhubung dan terverifikasi oleh sistem.</p>
+                            </div>
+                        </div>
+                        <button type="button" id="btnCheckCustNextdns" onclick="checkCustomerNextdnsLive()" class="hidden px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs">
+                            <i class="fa-solid fa-stethoscope mr-1.5"></i>Cek Status DNS
+                        </button>
+                    </div>
+
+                    <div id="custNdnsUnassignedNotice" class="rounded-2xl bg-slate-900/[0.035] border border-slate-900/8 p-4 text-xs text-slate-600">
+                        Admin belum menerapkan Profil NextDNS khusus pada akun Anda. Hubungi Admin untuk mengaktifkan layanan DNS pribadi Anda.
+                    </div>
+
+                    <div id="custNdnsConfiguredBody" class="hidden space-y-4">
+                        <div id="custNdnsVerifyBanner" class="rounded-2xl bg-slate-900/[0.035] border border-slate-900/8 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span id="custNdnsVerifyDot" class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0"></span>
+                                <div class="min-w-0">
+                                    <div id="custNdnsVerifyTitle" class="font-semibold text-slate-900">Belum diperiksa</div>
+                                    <div id="custNdnsVerifyDesc" class="text-[11px] text-slate-600 mt-0.5">Klik "Cek Status DNS" setelah Anda memasang pengaturan di perangkat.</div>
+                                </div>
+                            </div>
+                            <span id="custNdnsVerifyStats" class="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">-</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div class="rounded-2xl bg-white/55 border border-white/90 p-3.5 space-y-1">
+                                <span class="text-[11px] text-slate-500 block">Private DNS (Android 9+ / DNS-over-TLS)</span>
+                                <div class="flex items-center justify-between gap-2">
+                                    <code id="custNdnsDotValue" class="font-mono font-semibold text-xs text-slate-900 truncate">-</code>
+                                    <button type="button" onclick="copyTextValue(el('custNdnsDotValue')?.textContent, 'Hostname Private DNS disalin!')" class="px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-lg hover:bg-blue-600 hover:text-white transition-colors shrink-0">Salin</button>
+                                </div>
+                            </div>
+                            <div class="rounded-2xl bg-white/55 border border-white/90 p-3.5 space-y-1">
+                                <span class="text-[11px] text-slate-500 block">URL DNS-over-HTTPS (Windows / Browser / MikroTik)</span>
+                                <div class="flex items-center justify-between gap-2">
+                                    <code id="custNdnsDohValue" class="font-mono font-semibold text-xs text-slate-900 truncate">-</code>
+                                    <button type="button" onclick="copyTextValue(el('custNdnsDohValue')?.textContent, 'URL DoH NextDNS disalin!')" class="px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-lg hover:bg-blue-600 hover:text-white transition-colors shrink-0">Salin</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="custNdnsGuidesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                    </div>
+                </section>
+
                 <!-- MIKROTIK LIVE INTERNET TRAFFIC & CPU DASHBOARD (ADMIN ONLY) -->
                 <section id="mikrotikLiveTelemetrySection" class="admin-only hidden liquid-glass rounded-[24px] overflow-hidden">
                     <div class="px-5 py-3.5 border-b border-slate-900/8 flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -1141,16 +1252,20 @@
                             <div class="rounded-2xl bg-white/55 border border-white/90 p-4 space-y-2.5">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-xs font-medium text-slate-500 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-microchip text-rose-600 text-[11px]"></i>Penggunaan CPU MikroTik
+                                        <i class="fa-solid fa-microchip text-rose-600 text-[11px]"></i>CPU, RAM &amp; Suhu MikroTik
                                     </span>
                                     <span id="mktkCpuDetail" class="text-[11px] font-mono text-slate-500 tabular-nums">1 Core</span>
                                 </div>
                                 <div class="flex items-baseline justify-between gap-2">
                                     <span id="mktkCpuPercent" class="font-mono font-bold text-2xl text-slate-900 tabular-nums">0%</span>
-                                    <span id="mktkRamSummary" class="text-[11px] font-mono text-slate-600 tabular-nums">RAM: -</span>
+                                    <span id="mktkTempBadge" class="text-[11px] font-mono font-semibold text-slate-500 tabular-nums">Suhu: -</span>
                                 </div>
                                 <div class="w-full h-2 rounded-full bg-slate-900/8 dark:bg-white/10 overflow-hidden">
                                     <div id="mktkCpuBar" class="h-full rounded-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                                <div id="mktkRamSummary" class="text-[11px] font-mono text-slate-600 tabular-nums flex items-center justify-between gap-2">
+                                    <span>RAM: -</span>
+                                    <span id="mktkVoltageText" class="text-slate-400"></span>
                                 </div>
                             </div>
                         </div>
@@ -1188,22 +1303,67 @@
                     </div>
                 </section>
 
-                <!-- PINTASAN KELOMPOK WORKSPACE (ADMIN ONLY) -->
+                <!-- RANGKUMAN STATUS SERVER DEBIAN & DOCKER + WORKSPACE PINTASAN (ADMIN ONLY) -->
                 <section id="homeWorkspaceGroups" class="admin-only hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <!-- Kelompok MikroTik -->
-                    <div class="liquid-glass-card rounded-[22px] p-4 sm:p-5 flex flex-col justify-between gap-3.5">
-                        <div class="flex items-start justify-between gap-3">
+                    <!-- Status Server Debian & Docker -->
+                    <div class="liquid-glass-card rounded-[22px] p-4 sm:p-5 flex flex-col justify-between gap-4">
+                        <div class="flex items-center justify-between gap-3">
                             <div class="flex items-center gap-3 min-w-0">
-                                <div class="w-10 h-10 rounded-2xl bg-sky-500/12 border border-sky-500/25 text-sky-600 flex items-center justify-center shrink-0">
+                                <div class="w-10 h-10 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-rose-600 flex items-center justify-center shrink-0">
+                                    <i class="fa-brands fa-debian text-lg"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-bold text-slate-900">Status Server Debian &amp; Docker</h3>
+                                    <p id="homeDebianHostLine" class="text-xs text-slate-500 mt-0.5 truncate">Memuat spesifikasi host &amp; engine Docker...</p>
+                                </div>
+                            </div>
+                            <span id="homeDebianDockerBadge" class="text-[11px] font-mono font-semibold text-emerald-700 shrink-0 tabular-nums">Docker: -</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-900/8 text-xs tabular-nums">
+                            <div>
+                                <span class="text-slate-500 block text-[11px]">CPU Server</span>
+                                <span id="homeDebianCpu" class="font-mono font-bold text-sm text-slate-900">--%</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-500 block text-[11px]">Suhu CPU</span>
+                                <span id="homeDebianTemp" class="font-mono font-bold text-sm text-slate-900">--°C</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-500 block text-[11px]">RAM Server</span>
+                                <span id="homeDebianRam" class="font-mono font-bold text-sm text-slate-900">--%</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-500 block text-[11px]">Container Docker</span>
+                                <span id="homeDebianDocker" class="font-mono font-bold text-sm text-emerald-700">-</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="switchTab('debian')" class="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
+                                <i class="fa-solid fa-server mr-1.5"></i>Kelola Server &amp; Docker
+                            </button>
+                            <button type="button" onclick="switchTab('terminal')" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/80 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs">
+                                <i class="fa-solid fa-terminal mr-1.5 text-blue-600"></i>Terminal &amp; SSH
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Kelompok Fitur Networking -->
+                    <div class="liquid-glass-card rounded-[22px] p-4 sm:p-5 flex flex-col justify-between gap-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-10 h-10 rounded-2xl bg-sky-500/12 border border-sky-500/25 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
                                     <i class="fa-solid fa-network-wired text-base"></i>
                                 </div>
                                 <div class="min-w-0">
-                                    <h3 class="text-sm font-bold text-slate-900">Kelompok MikroTik &amp; Hotspot</h3>
-                                    <p class="text-xs text-slate-500 mt-0.5 truncate">Pantau perangkat aktif, voucher, tagihan, pelanggan &amp; log DNS.</p>
+                                    <h3 class="text-sm font-bold text-slate-900">Workspace Networking &amp; Pelanggan</h3>
+                                    <p class="text-xs text-slate-500 mt-0.5 truncate">Kelola monitor perangkat, voucher, pembayaran, customer &amp; log NextDNS.</p>
                                 </div>
                             </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
+
+                        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-900/8">
                             <button type="button" onclick="switchTab('monitor')" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/80 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs">
                                 <i class="fa-solid fa-desktop mr-1.5 text-sky-600 dark:text-sky-400"></i>Monitor
                             </button>
@@ -1218,34 +1378,6 @@
                             </button>
                             <button type="button" onclick="switchTab('nextdns')" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/80 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs">
                                 <i class="fa-solid fa-shield-halved mr-1.5 text-indigo-600 dark:text-indigo-400"></i>Log DNS
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Kelompok Debian (Linux) -->
-                    <div class="liquid-glass-card rounded-[22px] p-4 sm:p-5 flex flex-col justify-between gap-3.5">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="w-10 h-10 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-rose-600 flex items-center justify-center shrink-0">
-                                    <i class="fa-brands fa-debian text-lg"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <h3 class="text-sm font-bold text-slate-900">Kelompok Debian (Linux)</h3>
-                                    <p class="text-xs font-mono text-slate-500 mt-0.5 truncate tabular-nums">
-                                        CPU <strong id="homeDebianCpu" class="text-slate-800">--%</strong>
-                                        · Suhu <strong id="homeDebianTemp" class="text-slate-800">--°C</strong>
-                                        · RAM <strong id="homeDebianRam" class="text-slate-800">--%</strong>
-                                        · Docker <strong id="homeDebianDocker" class="text-emerald-700">-</strong>
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="switchTab('debian')" class="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
-                                <i class="fa-solid fa-server mr-1.5"></i>Server, Docker &amp; Cron
-                            </button>
-                            <button type="button" onclick="switchTab('terminal')" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white/80 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs">
-                                <i class="fa-solid fa-terminal mr-1.5 text-blue-600"></i>Terminal &amp; SSH
                             </button>
                         </div>
                     </div>
@@ -1684,6 +1816,26 @@
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Masa Aktif (Kosongkan = Unlimited)</label>
                                 <input type="datetime-local" id="expDateValue" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
                             </div>
+                            <div class="md:col-span-3 pt-2 border-t border-slate-900/8 grid grid-cols-1 md:grid-cols-3 gap-3.5 items-end">
+                                <div>
+                                    <label for="newCustNextdnsProfileId" class="block text-xs font-medium text-slate-700 mb-1">
+                                        Profile ID NextDNS <span class="text-slate-400 font-normal">(Hanya diedit Admin)</span>
+                                    </label>
+                                    <input type="text" id="newCustNextdnsProfileId" placeholder="cth: a1b2c3 (kosong = nonaktif)" oninput="if(el('newCustNextdnsProfileName')) el('newCustNextdnsProfileName').value='';" class="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono outline-none">
+                                    <input type="hidden" id="newCustNextdnsProfileName">
+                                </div>
+                                <div class="md:col-span-2 flex flex-wrap items-end gap-2">
+                                    <div class="flex-1 min-w-[180px]">
+                                        <label for="newCustNextdnsSelect" class="block text-xs font-medium text-slate-700 mb-1">Pilih dari Akun NextDNS</label>
+                                        <select id="newCustNextdnsSelect" onchange="onCustomerNextdnsSelectPicked()" class="liquid-input w-full rounded-xl px-3 py-2 text-xs outline-none">
+                                            <option value="">-- Klik Ambil Profil NextDNS --</option>
+                                        </select>
+                                    </div>
+                                    <button type="button" id="btnLoadCustNextdnsList" onclick="fetchNextdnsProfilesForCustomerForm()" class="px-3.5 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-500/12 border border-indigo-500/25 rounded-xl hover:bg-indigo-600 hover:text-white transition-colors whitespace-nowrap shrink-0">
+                                        <i class="fa-solid fa-shield-halved mr-1"></i>Ambil Profil
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         <div class="mt-4 flex justify-end">
                             <button type="button" onclick="createUser()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-xs">Simpan Data Customer</button>
@@ -1699,6 +1851,7 @@
                                     <th class="py-3.5 px-4">Email</th>
                                     <th class="py-3.5 px-4">Penanda</th>
                                     <th class="py-3.5 px-4">Profil</th>
+                                    <th class="py-3.5 px-4">NextDNS</th>
                                     <th class="py-3.5 px-4 text-right">Limit</th>
                                     <th class="py-3.5 px-4 text-right">Harga</th>
                                     <th class="py-3.5 px-4">Tunggu</th>
@@ -1981,9 +2134,15 @@
 
                         <!-- Filter Toolbar -->
                         <div class="liquid-glass rounded-[22px] p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
-                            <div class="lg:col-span-4">
+                            <div class="lg:col-span-3">
+                                <label for="nextdnsTargetProfileSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Profil Target</label>
+                                <select id="nextdnsTargetProfileSelect" onchange="loadNextdnsLogs(true, false)" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                                    <option value="">Profil Utama Router</option>
+                                </select>
+                            </div>
+                            <div class="lg:col-span-3">
                                 <label for="nextdnsSearchInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Cari Domain / Situs</label>
-                                <input type="text" id="nextdnsSearchInput" onkeydown="if(event.key==='Enter'){ event.preventDefault(); loadNextdnsLogs(true, false); }" placeholder="cth: youtube.com, tiktok, doubleclick" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                                <input type="text" id="nextdnsSearchInput" onkeydown="if(event.key==='Enter'){ event.preventDefault(); loadNextdnsLogs(true, false); }" placeholder="cth: youtube.com, tiktok" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
                             </div>
                             <div class="lg:col-span-2">
                                 <label for="nextdnsStatusSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Status</label>
@@ -2002,6 +2161,9 @@
                                     <option value="-6h" selected>6 Jam Terakhir</option>
                                     <option value="-24h">24 Jam Terakhir</option>
                                     <option value="-7d">7 Hari Terakhir</option>
+                                    <option value="-30d">30 Hari (1 Bulan)</option>
+                                    <option value="-2M">60 Hari (2 Bulan)</option>
+                                    <option value="-3M">90 Hari (3 Bulan)</option>
                                 </select>
                             </div>
                             <div class="lg:col-span-2">
@@ -2010,12 +2172,12 @@
                                     <option value="">Semua Perangkat</option>
                                 </select>
                             </div>
-                            <div class="sm:col-span-2 lg:col-span-2 flex items-center gap-2">
-                                <button type="button" onclick="loadNextdnsLogs(true, false)" class="flex-1 px-3 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
-                                    <i class="fa-solid fa-filter mr-1"></i>Terapkan
+                            <div class="sm:col-span-2 lg:col-span-12 flex items-center justify-end gap-2 pt-1">
+                                <button type="button" onclick="resetNextdnsFilters()" class="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap" title="Reset Filter">
+                                    Reset Filter
                                 </button>
-                                <button type="button" onclick="resetNextdnsFilters()" class="px-3 py-2 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap" title="Reset Filter">
-                                    Reset
+                                <button type="button" onclick="loadNextdnsLogs(true, false)" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
+                                    <i class="fa-solid fa-filter mr-1"></i>Terapkan Filter
                                 </button>
                             </div>
                         </div>
@@ -2209,77 +2371,59 @@
             </main>
         </div>
 
-        <!-- MOBILE FLOATING GROUP SUBMENUS (MIKROTIK & DEBIAN) -->
-        <div id="mobileMenuMikrotik" class="lg:hidden fixed bottom-[76px] inset-x-3 max-w-lg mx-auto z-50 hidden">
-            <div class="liquid-glass-strong rounded-[22px] p-2.5 space-y-1.5 shadow-xl">
-                <div class="px-2.5 py-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-network-wired text-sky-600"></i>Fitur MikroTik &amp; Hotspot</span>
-                    <button type="button" onclick="closeMobileNavMenus()" class="text-slate-400 hover:text-slate-700 px-1" aria-label="Tutup menu"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div class="grid grid-cols-2 gap-1.5">
-                    <button type="button" onclick="switchTab('monitor')" id="mobitem-monitor" class="mobile-submenu-item flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-transparent text-xs font-semibold text-slate-700 hover:bg-white/60 transition-colors text-left">
-                        <i class="fa-solid fa-desktop text-sky-600 w-4 text-center"></i>
-                        <span>Monitor</span>
-                    </button>
-                    <button type="button" onclick="switchTab('user-manager'); loadMktkUserManagerList();" id="mobitem-user-manager" class="mobile-submenu-item flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-transparent text-xs font-semibold text-slate-700 hover:bg-white/60 transition-colors text-left">
-                        <i class="fa-solid fa-ticket text-blue-600 w-4 text-center"></i>
-                        <span>Voucher</span>
-                    </button>
-                    <button type="button" onclick="switchTab('pembayaran-portal')" id="mobitem-pembayaran-portal" class="mobile-submenu-item flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-transparent text-xs font-semibold text-slate-700 hover:bg-white/60 transition-colors text-left">
-                        <i class="fa-solid fa-receipt text-emerald-600 w-4 text-center"></i>
-                        <span>Pembayaran</span>
-                    </button>
-                    <button type="button" onclick="switchTab('users')" id="mobitem-users" class="mobile-submenu-item admin-only hidden flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-transparent text-xs font-semibold text-slate-700 hover:bg-white/60 transition-colors text-left">
-                        <i class="fa-solid fa-users text-indigo-600 dark:text-indigo-400 w-4 text-center"></i>
-                        <span>Pelanggan</span>
-                    </button>
-                    <button type="button" onclick="switchTab('nextdns')" id="mobitem-nextdns" class="mobile-submenu-item admin-only hidden col-span-2 flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-transparent text-xs font-semibold text-slate-700 hover:bg-white/60 transition-colors text-left">
-                        <i class="fa-solid fa-shield-halved text-indigo-600 dark:text-indigo-400 w-4 text-center"></i>
-                        <span>Log DNS (NextDNS)</span>
-                    </button>
-                </div>
+        <!-- CONTEXTUAL FLOATING GLASS DOCK (ROOT: HOME · NETWORKING · SYSTEM | CONTEXT: SUBMENUS ONLY) -->
+        <nav id="globalTaskbar" class="lg:hidden fixed bottom-3 inset-x-3 max-w-lg mx-auto liquid-glass-strong rounded-[22px] p-1.5 z-40 hidden items-center" aria-label="Dock Navigasi">
+            <!-- Root Buttons: Home · Networking · System (Hidden when entering Networking or System) -->
+            <div id="dockRootGroup" class="w-full flex items-center gap-1.5">
+                <button type="button" onclick="switchTab('home')" id="tab-home" class="mobile-nav-item flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-house text-[13px]"></i>
+                    <span class="text-[11px] font-semibold truncate">Home</span>
+                </button>
+                <button type="button" onclick="switchTab('monitor')" id="tab-group-networking" class="mobile-nav-item flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-network-wired text-[13px] text-sky-600 dark:text-sky-400"></i>
+                    <span class="text-[11px] font-semibold truncate">Networking</span>
+                </button>
+                <button type="button" onclick="switchTab('debian')" id="tab-group-system" class="mobile-nav-item admin-only hidden flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
+                    <i class="fa-brands fa-debian text-[13px] text-rose-600 dark:text-rose-400"></i>
+                    <span class="text-[11px] font-semibold truncate">System</span>
+                </button>
             </div>
-        </div>
 
-        <div id="mobileMenuDebian" class="lg:hidden fixed bottom-[76px] inset-x-3 max-w-lg mx-auto z-50 hidden">
-            <div class="liquid-glass-strong rounded-[22px] p-2.5 space-y-1.5 shadow-xl">
-                <div class="px-2.5 py-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <span class="flex items-center gap-1.5"><i class="fa-brands fa-debian text-rose-600"></i>Fitur Debian (Linux)</span>
-                    <button type="button" onclick="closeMobileNavMenus()" class="text-slate-400 hover:text-slate-700 px-1" aria-label="Tutup menu"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div class="grid grid-cols-2 gap-1.5">
-                    <button type="button" onclick="switchTab('debian')" id="mobitem-debian" class="mobile-submenu-item flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-transparent text-xs font-semibold text-slate-700 hover:bg-white/60 transition-colors text-left">
-                        <i class="fa-solid fa-server text-rose-600 w-4 text-center"></i>
-                        <span>Server &amp; Docker</span>
-                    </button>
-                    <button type="button" onclick="switchTab('terminal')" id="mobitem-terminal" class="mobile-submenu-item flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-transparent text-xs font-semibold text-slate-700 hover:bg-white/60 transition-colors text-left">
-                        <i class="fa-solid fa-terminal text-blue-600 w-4 text-center"></i>
-                        <span>Terminal &amp; SSH</span>
-                    </button>
-                </div>
+            <!-- Networking Sub-menus (Replaces Root Dock when inside Networking) -->
+            <div id="dockSubmenuNetworking" class="hidden w-full items-center gap-1 overflow-x-auto no-scrollbar">
+                <button type="button" onclick="switchTab('monitor')" id="mobitem-monitor" class="mobile-submenu-item flex-1 min-w-[66px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl border border-transparent text-slate-600 transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-desktop text-[13px] text-sky-600 dark:text-sky-400"></i>
+                    <span class="text-[10px] font-semibold truncate">Monitor</span>
+                </button>
+                <button type="button" onclick="switchTab('user-manager'); loadMktkUserManagerList();" id="mobitem-user-manager" class="mobile-submenu-item flex-1 min-w-[66px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl border border-transparent text-slate-600 transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-ticket text-[13px] text-blue-600"></i>
+                    <span class="text-[10px] font-semibold truncate">Voucher</span>
+                </button>
+                <button type="button" onclick="switchTab('pembayaran-portal')" id="mobitem-pembayaran-portal" class="mobile-submenu-item flex-1 min-w-[66px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl border border-transparent text-slate-600 transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-receipt text-[13px] text-emerald-600"></i>
+                    <span class="text-[10px] font-semibold truncate">Bayar</span>
+                </button>
+                <button type="button" onclick="switchTab('users')" id="mobitem-users" class="mobile-submenu-item admin-only hidden flex-1 min-w-[68px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl border border-transparent text-slate-600 transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-users text-[13px] text-indigo-600 dark:text-indigo-400"></i>
+                    <span class="text-[10px] font-semibold truncate">Pelanggan</span>
+                </button>
+                <button type="button" onclick="switchTab('nextdns')" id="mobitem-nextdns" class="mobile-submenu-item admin-only hidden flex-1 min-w-[66px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl border border-transparent text-slate-600 transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-shield-halved text-[13px] text-indigo-600 dark:text-indigo-400"></i>
+                    <span class="text-[10px] font-semibold truncate">Log DNS</span>
+                </button>
             </div>
-        </div>
 
-        <!-- COMPACT FLOATING GLASS MOBILE DOCK (GROUPED: HOME · MIKROTIK · DEBIAN) -->
-        <nav id="globalTaskbar" class="lg:hidden fixed bottom-3 inset-x-3 max-w-lg mx-auto liquid-glass-strong rounded-[22px] p-1.5 z-40 hidden items-center gap-1.5" aria-label="Navigasi Mobile">
-            <button type="button" onclick="switchTab('home')" id="tab-home" class="mobile-nav-item flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
-                <i class="fa-solid fa-house text-[13px]"></i>
-                <span class="text-[11px] font-semibold truncate">Home</span>
-            </button>
-            <button type="button" onclick="toggleMobileNavGroup('mikrotik')" id="tab-group-mikrotik" class="mobile-nav-item flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
-                <span class="inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-network-wired text-[13px] text-sky-600"></i>
-                    <i class="fa-solid fa-chevron-up text-[9px] opacity-60"></i>
-                </span>
-                <span id="mobActiveMikrotikLabel" class="text-[11px] font-semibold truncate">MikroTik</span>
-            </button>
-            <button type="button" onclick="toggleMobileNavGroup('debian')" id="tab-group-debian" class="mobile-nav-item admin-only hidden flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl text-slate-500 transition-all whitespace-nowrap">
-                <span class="inline-flex items-center gap-1.5">
-                    <i class="fa-brands fa-debian text-[13px] text-rose-600"></i>
-                    <i class="fa-solid fa-chevron-up text-[9px] opacity-60"></i>
-                </span>
-                <span id="mobActiveDebianLabel" class="text-[11px] font-semibold truncate">Debian</span>
-            </button>
+            <!-- System Sub-menus (Replaces Root Dock when inside System) -->
+            <div id="dockSubmenuSystem" class="hidden w-full items-center gap-1.5">
+                <button type="button" onclick="switchTab('debian')" id="mobitem-debian" class="mobile-submenu-item flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-3 rounded-2xl border border-transparent text-slate-600 transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-server text-[13px] text-rose-600"></i>
+                    <span class="text-[11px] font-semibold truncate">Server &amp; Docker</span>
+                </button>
+                <button type="button" onclick="switchTab('terminal')" id="mobitem-terminal" class="mobile-submenu-item flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-3 rounded-2xl border border-transparent text-slate-600 transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-terminal text-[13px] text-blue-600"></i>
+                    <span class="text-[11px] font-semibold truncate">Terminal &amp; SSH</span>
+                </button>
+            </div>
         </nav>
     </div>
 
@@ -2299,13 +2443,13 @@
 
         const SECTION_TITLES = {
             'home': 'Home · Rangkuman Sistem',
-            'monitor': 'MikroTik · Monitor Perangkat',
-            'users': 'MikroTik · Pelanggan Web',
-            'user-manager': 'MikroTik · Manajemen Voucher',
-            'pembayaran-portal': 'MikroTik · Portal Pembayaran',
-            'nextdns': 'MikroTik · Log Internet (NextDNS)',
-            'debian': 'Debian (Linux) · Server, Docker & Cron',
-            'terminal': 'Debian (Linux) · Terminal & SSH'
+            'monitor': 'Networking · Monitor Perangkat',
+            'users': 'Networking · Pelanggan Web',
+            'user-manager': 'Networking · Manajemen Voucher',
+            'pembayaran-portal': 'Networking · Portal Pembayaran',
+            'nextdns': 'Networking · Log Internet (NextDNS)',
+            'debian': 'System · Server Debian & Docker',
+            'terminal': 'System · Terminal & SSH'
         };
 
         function el(id) { return document.getElementById(id); }
@@ -2598,6 +2742,7 @@
                     isUserExpiredStatus = false;
                     hideEl('expiredPopupBlocker');
                     hideEl('customerSummary');
+                    hideEl('customerNextdnsCard');
                     showEl('adminOverviewStrip');
                     document.querySelectorAll('.admin-only').forEach(node => node.classList.remove('hidden'));
                     showEl('wrapperTargetCustomer');
@@ -2614,6 +2759,7 @@
                     document.querySelectorAll('.admin-only').forEach(node => node.classList.add('hidden'));
                     hideEl('adminOverviewStrip');
                     showEl('customerSummary');
+                    showEl('customerNextdnsCard');
                     isUserExpiredStatus = auth.status === 'expired';
                     if (isUserExpiredStatus) showEl('expiredPopupBlocker');
                     else hideEl('expiredPopupBlocker');
@@ -2638,6 +2784,7 @@
                         .map(r => `<option value="${escapeHtml(r)}">${escapeHtml(String(r).replace(/standard\s*\|\s*/gi, '').trim())}</option>`).join('');
 
                     loadMktkUserManagerList();
+                    loadCustomerNextdnsGuide();
                 }
 
                 switchTab('home');
@@ -3461,10 +3608,51 @@
         }
 
         function resetCustomerForm() {
-            ['oldUsername', 'newCustUser', 'newCustPass', 'newCustEmail', 'allowedUsersList', 'allowedProfilesList', 'expDateValue', 'maxUserLimitInput', 'newCustHarga', 'newCustTimeoutNilai'].forEach(id => {
+            ['oldUsername', 'newCustUser', 'newCustPass', 'newCustEmail', 'allowedUsersList', 'allowedProfilesList', 'expDateValue', 'maxUserLimitInput', 'newCustHarga', 'newCustTimeoutNilai', 'newCustNextdnsProfileId', 'newCustNextdnsProfileName'].forEach(id => {
                 if (el(id)) el(id).value = '';
             });
             if (el('newCustTimeoutSatuan')) el('newCustTimeoutSatuan').value = 'menit';
+            if (el('newCustNextdnsSelect')) el('newCustNextdnsSelect').value = '';
+        }
+
+        function onCustomerNextdnsSelectPicked() {
+            const sel = el('newCustNextdnsSelect');
+            if (!sel || !sel.value) return;
+            const opt = sel.options[sel.selectedIndex];
+            if (el('newCustNextdnsProfileId')) el('newCustNextdnsProfileId').value = sel.value;
+            if (el('newCustNextdnsProfileName')) el('newCustNextdnsProfileName').value = opt ? (opt.getAttribute('data-name') || sel.value) : sel.value;
+        }
+
+        async function fetchNextdnsProfilesForCustomerForm() {
+            if (userRole !== 'admin') return;
+            const btn = el('btnLoadCustNextdnsList');
+            const sel = el('newCustNextdnsSelect');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Memuat...';
+            }
+            try {
+                const { ok, data } = await apiPost('/api/admin/nextdns/profiles', { token: getAuthToken() });
+                if (ok && data && data.success && Array.isArray(data.profiles)) {
+                    if (sel) {
+                        const currId = (el('newCustNextdnsProfileId')?.value || '').trim();
+                        sel.innerHTML = '<option value="">-- Pilih Profil NextDNS --</option>' + data.profiles.map(p =>
+                            `<option value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}">${escapeHtml(p.name)} (${escapeHtml(p.id)})</option>`
+                        ).join('');
+                        if (currId && data.profiles.some(p => p.id === currId)) sel.value = currId;
+                    }
+                    showToast(`${data.profiles.length} profil NextDNS dimuat.`, 'success');
+                } else {
+                    showToast((data && data.message) || 'Atur API Key NextDNS terlebih dahulu di Log DNS → Atur NextDNS.', 'error');
+                }
+            } catch (e) {
+                showToast('Gagal mengambil daftar profil NextDNS.', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-shield-halved mr-1"></i>Ambil Profil';
+                }
+            }
         }
 
         async function createUser() {
@@ -3480,7 +3668,9 @@
                 maxUserLimit: el('maxUserLimitInput').value,
                 hargaPerBulan: el('newCustHarga').value,
                 waktuTungguNilai: el('newCustTimeoutNilai').value,
-                waktuTungguSatuan: el('newCustTimeoutSatuan').value
+                waktuTungguSatuan: el('newCustTimeoutSatuan').value,
+                nextdnsProfileId: el('newCustNextdnsProfileId') ? el('newCustNextdnsProfileId').value.trim() : '',
+                nextdnsProfileName: el('newCustNextdnsProfileName') ? el('newCustNextdnsProfileName').value.trim() : ''
             };
             const { data } = await apiPost('/api/admin/create-user', payload);
             if (data.success) {
@@ -3492,6 +3682,24 @@
             } else {
                 showToast(data.message || 'Gagal menyimpan data customer.', 'error');
             }
+        }
+
+        function openNextdnsForProfile(profileId) {
+            if (userRole !== 'admin' || !profileId) return;
+            switchTab('nextdns');
+            setTimeout(() => {
+                const sel = el('nextdnsTargetProfileSelect');
+                if (sel) {
+                    if (!Array.from(sel.options).some(o => o.value === profileId)) {
+                        const opt = document.createElement('option');
+                        opt.value = profileId;
+                        opt.textContent = `Profil (${profileId})`;
+                        sel.appendChild(opt);
+                    }
+                    sel.value = profileId;
+                }
+                loadNextdnsLogs(true, false);
+            }, 60);
         }
 
         async function loadWebUsers() {
@@ -3506,6 +3714,14 @@
                 const cust = users[u];
                 const isExp = (cust.expiredDate && cust.expiredDate !== 'Unlimited') ? (Date.now() > new Date(cust.expiredDate).getTime()) : false;
                 const expText = (cust.expiredDate && cust.expiredDate !== 'Unlimited') ? formatWibDate(cust.expiredDate) : 'Unlimited';
+                const ndnsPid = String(cust.nextdnsProfileId || '').trim();
+                const ndnsName = String(cust.nextdnsProfileName || ndnsPid).trim();
+                const ndnsCell = ndnsPid
+                    ? `<div class="flex items-center gap-1.5">
+                            <span class="font-mono font-semibold text-indigo-700 dark:text-indigo-400" title="${escapeHtml(ndnsName)}">${escapeHtml(ndnsPid)}</span>
+                            <button type="button" onclick="openNextdnsForProfile('${escapeHtml(ndnsPid)}')" class="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-indigo-500/12 border border-indigo-500/25 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white transition-colors" title="Lihat Log NextDNS Customer Ini">Log</button>
+                       </div>`
+                    : '<span class="text-slate-400">-</span>';
                 html += `
                     <tr class="hover:bg-white/60 transition-colors ${isExp ? 'bg-red-500/5' : ''}">
                         <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(u)}</td>
@@ -3513,6 +3729,7 @@
                         <td class="py-3 px-4 text-slate-600">${escapeHtml(cust.email || '-')}</td>
                         <td class="py-3 px-4 text-slate-700">${escapeHtml((cust.allowedUsers || []).join(', ') || '-')}</td>
                         <td class="py-3 px-4 font-medium text-blue-700">${escapeHtml((cust.allowedProfiles || []).join(', '))}</td>
+                        <td class="py-3 px-4">${ndnsCell}</td>
                         <td class="py-3 px-4 text-right font-mono">${cust.maxUserLimit || 5}</td>
                         <td class="py-3 px-4 text-right font-mono">Rp ${(cust.hargaPerBulan || 0).toLocaleString('id-ID')}</td>
                         <td class="py-3 px-4 text-slate-600">${escapeHtml(cust.waktuTungguNilai || 60)} ${escapeHtml(cust.waktuTungguSatuan || 'menit')}</td>
@@ -3525,7 +3742,7 @@
                         </td>
                     </tr>`;
             }
-            el('webUsersTableBody').innerHTML = html || '<tr><td colspan="10" class="py-6 px-4 text-center text-slate-400">Belum ada customer terdaftar.</td></tr>';
+            el('webUsersTableBody').innerHTML = html || '<tr><td colspan="11" class="py-6 px-4 text-center text-slate-400">Belum ada customer terdaftar.</td></tr>';
         }
 
         function editUserForm(u) {
@@ -3542,6 +3759,8 @@
             el('newCustTimeoutNilai').value = cust.waktuTungguNilai || 60;
             el('newCustTimeoutSatuan').value = cust.waktuTungguSatuan || 'menit';
             el('expDateValue').value = toLocalDatetimeInputValue(cust.expiredDate);
+            if (el('newCustNextdnsProfileId')) el('newCustNextdnsProfileId').value = cust.nextdnsProfileId || '';
+            if (el('newCustNextdnsProfileName')) el('newCustNextdnsProfileName').value = cust.nextdnsProfileName || '';
             el('newCustUser').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
@@ -3824,6 +4043,11 @@
                     if (el('hostHostname')) el('hostHostname').textContent = h.os.hostname ? `@${h.os.hostname}` : '';
                     if (el('hostKernel')) el('hostKernel').textContent = h.os.kernel || '-';
                     if (el('hostOsUptime')) el('hostOsUptime').textContent = h.os.uptimeFormatted || '-';
+                    if (el('homeDebianHostLine')) {
+                        const osLbl = h.os.prettyName || 'Debian Linux';
+                        const upLbl = h.os.uptimeFormatted ? ` · Uptime ${h.os.uptimeFormatted}` : '';
+                        el('homeDebianHostLine').textContent = `${osLbl}${upLbl}`;
+                    }
                 }
 
                 if (h.cpu) {
@@ -3919,6 +4143,12 @@
                         el('homeDebianDocker').textContent = dk.available
                             ? `${dk.runningCount}/${dk.totalCount} Aktif`
                             : 'Offline';
+                    }
+                    if (el('homeDebianDockerBadge')) {
+                        el('homeDebianDockerBadge').textContent = dk.available
+                            ? `Docker v${dk.version || ''}`
+                            : 'Docker Offline';
+                        el('homeDebianDockerBadge').className = `text-[11px] font-mono font-semibold shrink-0 tabular-nums ${dk.available ? 'text-emerald-700' : 'text-slate-500'}`;
                     }
                     if (el('dockerSummarySubtitle')) {
                         const unusedCount = Number(dk.unusedImagesCount) || 0;
@@ -4531,6 +4761,9 @@
                 if (userRole === 'admin') {
                     if (el('admStatDevices')) el('admStatDevices').textContent = `${d.activeCount || 0} / ${globalData.length}`;
                     if (el('admStatTraffic')) el('admStatTraffic').textContent = formattedTraffic;
+                    if (d.totalCustomers !== undefined && el('admStatCustomers')) {
+                        el('admStatCustomers').textContent = `${d.totalCustomers} Akun`;
+                    }
                 } else {
                     if (d.expiredDate !== undefined) el('sumExpired').textContent = formatWibDate(d.expiredDate);
                     isUserExpiredStatus = Boolean(d.isExpired);
@@ -4723,46 +4956,13 @@
             showEl('deviceHistoryModal');
         }
 
-        const MIKROTIK_TABS = new Set(['monitor', 'user-manager', 'pembayaran-portal', 'users', 'nextdns']);
-        const DEBIAN_TABS = new Set(['debian', 'terminal']);
-        const MOBILE_SUBLABELS = {
-            'monitor': 'MikroTik · Monitor',
-            'user-manager': 'MikroTik · Voucher',
-            'pembayaran-portal': 'MikroTik · Bayar',
-            'users': 'MikroTik · Akun',
-            'nextdns': 'MikroTik · Log DNS',
-            'debian': 'Debian · Server',
-            'terminal': 'Debian · Term'
-        };
-
-        function closeMobileNavMenus() {
-            hideEl('mobileMenuMikrotik');
-            hideEl('mobileMenuDebian');
-        }
-
-        function toggleMobileNavGroup(group) {
-            const targetId = group === 'mikrotik' ? 'mobileMenuMikrotik' : (group === 'debian' ? 'mobileMenuDebian' : '');
-            if (!targetId) return;
-            const otherId = group === 'mikrotik' ? 'mobileMenuDebian' : 'mobileMenuMikrotik';
-            hideEl(otherId);
-            const node = el(targetId);
-            if (node) node.classList.toggle('hidden');
-        }
-
-        document.addEventListener('click', (e) => {
-            const taskbar = el('globalTaskbar');
-            const mMenu = el('mobileMenuMikrotik');
-            const dMenu = el('mobileMenuDebian');
-            if (!taskbar) return;
-            const insideDock = taskbar.contains(e.target) || (mMenu && mMenu.contains(e.target)) || (dMenu && dMenu.contains(e.target));
-            if (!insideDock) closeMobileNavMenus();
-        });
+        const NETWORKING_TABS = new Set(['monitor', 'user-manager', 'pembayaran-portal', 'users', 'nextdns']);
+        const SYSTEM_TABS = new Set(['debian', 'terminal']);
 
         function switchTab(t) {
             if ((t === 'users' || t === 'debian' || t === 'terminal' || t === 'nextdns') && userRole !== 'admin') {
                 t = 'home';
             }
-            closeMobileNavMenus();
 
             document.querySelectorAll('.tab-content').forEach(node => node.classList.add('hidden'));
             const targetContent = el('content-' + t);
@@ -4770,6 +4970,11 @@
 
             el('headerSectionTitle').textContent = SECTION_TITLES[t] || 'Administrator';
 
+            const isNetworking = NETWORKING_TABS.has(t);
+            const isSystem = SYSTEM_TABS.has(t);
+            const isHome = !isNetworking && !isSystem;
+
+            // Reset active states on top nav & dock items
             document.querySelectorAll('.nav-item').forEach(btn => {
                 btn.classList.remove('nav-active');
                 btn.classList.add('text-slate-600', 'font-medium');
@@ -4780,31 +4985,62 @@
                 activeNav.classList.add('nav-active');
             }
 
-            const isMikrotik = MIKROTIK_TABS.has(t);
-            const isDebian = DEBIAN_TABS.has(t);
-            if (el('nav-group-mikrotik')) el('nav-group-mikrotik').classList.toggle('nav-group-active', isMikrotik);
-            if (el('nav-group-debian')) el('nav-group-debian').classList.toggle('nav-group-active', isDebian);
+            // Contextual Top Bar (Home <-> Networking <-> System)
+            if (el('topBrandButton')) el('topBrandButton').classList.toggle('hidden', !isHome);
+            if (el('topContextualBar')) {
+                el('topContextualBar').classList.toggle('hidden', isHome);
+                el('topContextualBar').classList.toggle('flex', !isHome);
+            }
+            if (el('topQuickSwitchSystem')) {
+                const showSysSwitch = isNetworking && userRole === 'admin';
+                el('topQuickSwitchSystem').classList.toggle('hidden', !showSysSwitch);
+                el('topQuickSwitchSystem').classList.toggle('flex', showSysSwitch);
+            }
+            if (el('topQuickSwitchNetworking')) {
+                el('topQuickSwitchNetworking').classList.toggle('hidden', !isSystem);
+                el('topQuickSwitchNetworking').classList.toggle('flex', isSystem);
+            }
+
+            // Contextual Desktop Nav Bar
+            if (el('desktopRootNav')) el('desktopRootNav').classList.toggle('hidden', !isHome);
+            if (el('nav-group-mikrotik')) {
+                el('nav-group-mikrotik').classList.toggle('hidden', !isNetworking);
+                el('nav-group-mikrotik').classList.toggle('nav-group-active', isNetworking);
+            }
+            if (el('nav-group-debian')) {
+                const showSysDesktop = isSystem && userRole === 'admin';
+                el('nav-group-debian').classList.toggle('hidden', !showSysDesktop);
+                el('nav-group-debian').classList.toggle('nav-group-active', showSysDesktop);
+            }
+
+            // Contextual Bottom Dock: Home/Networking/System disappears cleanly when inside sub-groups
+            if (el('dockRootGroup')) {
+                el('dockRootGroup').classList.toggle('hidden', !isHome);
+                el('dockRootGroup').classList.toggle('flex', isHome);
+            }
+            if (el('dockSubmenuNetworking')) {
+                el('dockSubmenuNetworking').classList.toggle('hidden', !isNetworking);
+                el('dockSubmenuNetworking').classList.toggle('flex', isNetworking);
+            }
+            if (el('dockSubmenuSystem')) {
+                const showSysDock = isSystem && userRole === 'admin';
+                el('dockSubmenuSystem').classList.toggle('hidden', !showSysDock);
+                el('dockSubmenuSystem').classList.toggle('flex', showSysDock);
+            }
 
             document.querySelectorAll('.mobile-nav-item').forEach(btn => {
                 btn.classList.remove('nav-active');
                 btn.classList.add('text-slate-500');
             });
-            if (t === 'home' && el('tab-home')) {
+            if (isHome && el('tab-home')) {
                 el('tab-home').classList.remove('text-slate-500');
                 el('tab-home').classList.add('nav-active');
-            } else if (isMikrotik && el('tab-group-mikrotik')) {
-                el('tab-group-mikrotik').classList.remove('text-slate-500');
-                el('tab-group-mikrotik').classList.add('nav-active');
-            } else if (isDebian && el('tab-group-debian')) {
-                el('tab-group-debian').classList.remove('text-slate-500');
-                el('tab-group-debian').classList.add('nav-active');
-            }
-
-            if (el('mobActiveMikrotikLabel')) {
-                el('mobActiveMikrotikLabel').textContent = isMikrotik ? (MOBILE_SUBLABELS[t] || 'MikroTik') : 'MikroTik';
-            }
-            if (el('mobActiveDebianLabel')) {
-                el('mobActiveDebianLabel').textContent = isDebian ? (MOBILE_SUBLABELS[t] || 'Debian') : 'Debian';
+            } else if (isNetworking && el('tab-group-networking')) {
+                el('tab-group-networking').classList.remove('text-slate-500');
+                el('tab-group-networking').classList.add('nav-active');
+            } else if (isSystem && el('tab-group-system')) {
+                el('tab-group-system').classList.remove('text-slate-500');
+                el('tab-group-system').classList.add('nav-active');
             }
 
             document.querySelectorAll('.mobile-submenu-item').forEach(btn => btn.classList.remove('nav-active'));
@@ -5551,7 +5787,23 @@
             if (el('mktkRamSummary')) {
                 const usedMb = Math.round((Number(r.usedMemoryBytes) || 0) / (1024 * 1024));
                 const totalMb = Math.round((Number(r.totalMemoryBytes) || 0) / (1024 * 1024));
-                el('mktkRamSummary').textContent = totalMb > 0 ? `RAM: ${usedMb}/${totalMb} MB (${r.memoryPercent || 0}%)` : 'RAM: -';
+                const spanLeft = el('mktkRamSummary').querySelector('span:first-child');
+                const ramTxt = totalMb > 0 ? `RAM: ${usedMb}/${totalMb} MB (${r.memoryPercent || 0}%)` : 'RAM: -';
+                if (spanLeft) spanLeft.textContent = ramTxt;
+                else el('mktkRamSummary').textContent = ramTxt;
+            }
+            if (el('mktkTempBadge')) {
+                if (r.temperatureAvailable && typeof r.temperatureCelsius === 'number') {
+                    const tc = r.temperatureCelsius;
+                    el('mktkTempBadge').textContent = `Suhu: ${tc.toFixed(1)}°C`;
+                    el('mktkTempBadge').className = `text-[11px] font-mono font-semibold tabular-nums ${tc >= 70 ? 'text-red-600' : (tc >= 55 ? 'text-amber-700' : 'text-emerald-700')}`;
+                } else {
+                    el('mktkTempBadge').textContent = 'Suhu: Tidak tersedia';
+                    el('mktkTempBadge').className = 'text-[11px] font-mono font-medium text-slate-400 tabular-nums';
+                }
+            }
+            if (el('mktkVoltageText')) {
+                el('mktkVoltageText').textContent = (typeof r.voltage === 'number') ? `${r.voltage.toFixed(1)}V` : '';
             }
 
             if (el('monMktkRouterName')) el('monMktkRouterName').textContent = r.boardName || 'MikroTik';
@@ -5608,6 +5860,152 @@
             }
         }
 
+        function copyTextValue(val, successMsg = 'Teks berhasil disalin!') {
+            const text = String(val || '').trim();
+            if (!text || text === '-') {
+                showToast('Belum ada nilai untuk disalin.', 'info');
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast(successMsg, 'success'))
+                    .catch(() => showToast('Salin teks secara manual.', 'info'));
+            } else {
+                showToast('Salin teks secara manual.', 'info');
+            }
+        }
+
+        async function loadCustomerNextdnsGuide() {
+            if (userRole === 'guest') return;
+            try {
+                const { ok, data } = await apiPost('/api/customer/nextdns/profile', { token: getAuthToken() });
+                if (!ok || !data || !data.success) return;
+
+                if (el('custNdnsProfileBadge')) {
+                    el('custNdnsProfileBadge').textContent = data.configured
+                        ? `${data.profileName || data.profileId} (${data.profileId})`
+                        : 'Belum Diterapkan';
+                }
+
+                if (!data.configured) {
+                    showEl('custNdnsUnassignedNotice');
+                    hideEl('custNdnsConfiguredBody');
+                    hideEl('btnCheckCustNextdns');
+                    return;
+                }
+
+                hideEl('custNdnsUnassignedNotice');
+                showEl('custNdnsConfiguredBody');
+                showEl('btnCheckCustNextdns');
+
+                if (el('custNdnsDotValue')) el('custNdnsDotValue').textContent = data.endpoints?.dot || '';
+                if (el('custNdnsDohValue')) el('custNdnsDohValue').textContent = data.endpoints?.doh || '';
+
+                const grid = el('custNdnsGuidesGrid');
+                if (grid && Array.isArray(data.guides)) {
+                    grid.innerHTML = data.guides.map(g => {
+                        const stepsHtml = (g.steps || []).map((s, idx) =>
+                            `<li class="text-[11px] text-slate-600 leading-relaxed">${idx + 1}. ${escapeHtml(s)}</li>`
+                        ).join('');
+                        return `
+                            <div class="rounded-2xl bg-slate-900/[0.035] border border-slate-900/8 p-3.5 flex flex-col justify-between gap-2.5">
+                                <div class="space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <h4 class="text-xs font-bold text-slate-900">${escapeHtml(g.title)}</h4>
+                                        <button type="button" data-copy="${escapeHtml(g.copyValue || '')}" onclick="copyTextValue(this.getAttribute('data-copy'), 'Pengaturan ${escapeHtml(g.title)} disalin!')" class="px-2 py-0.5 text-[10px] font-semibold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-lg hover:bg-blue-600 hover:text-white transition-colors shrink-0">Salin</button>
+                                    </div>
+                                    <ol class="space-y-1">${stepsHtml}</ol>
+                                </div>
+                            </div>`;
+                    }).join('');
+                }
+            } catch (e) {}
+        }
+
+        async function checkCustomerNextdnsLive() {
+            const btn = el('btnCheckCustNextdns');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Memeriksa DNS...';
+            }
+
+            let clientTestResult = null;
+            try {
+                const resp = await fetch('https://test.nextdns.io', { cache: 'no-store' });
+                if (resp.ok) clientTestResult = await resp.json();
+            } catch (e) {}
+
+            try {
+                const { ok, data } = await apiPost('/api/customer/nextdns/verify', {
+                    token: getAuthToken(),
+                    clientTestResult
+                });
+                const dot = el('custNdnsVerifyDot');
+                const title = el('custNdnsVerifyTitle');
+                const desc = el('custNdnsVerifyDesc');
+                const stats = el('custNdnsVerifyStats');
+
+                if (ok && data && data.success) {
+                    const isVerified = Boolean(data.verified);
+                    const isWrong = data.statusCode === 'wrong_profile';
+                    if (dot) {
+                        dot.className = `w-2.5 h-2.5 rounded-full shrink-0 ${isVerified ? 'bg-emerald-500 animate-pulse' : (isWrong ? 'bg-amber-500' : 'bg-red-500')}`;
+                    }
+                    if (title) {
+                        title.textContent = isVerified
+                            ? `Terhubung & Terverifikasi (${data.activeProtocol || 'Encrypted'})`
+                            : (isWrong ? 'Profil DNS Perangkat Berbeda' : 'Belum Terhubung ke NextDNS Profil Anda');
+                        title.className = `font-semibold ${isVerified ? 'text-emerald-700' : (isWrong ? 'text-amber-700' : 'text-red-700')}`;
+                    }
+                    if (desc) desc.textContent = data.message || '-';
+                    if (stats) {
+                        stats.textContent = data.apiReachable
+                            ? `24j: ${Number(data.queries24h || 0).toLocaleString('id-ID')} kueri · ${Number(data.blocked24h || 0).toLocaleString('id-ID')} diblokir`
+                            : `Protokol: ${data.activeProtocol || '-'}`;
+                    }
+                    showToast(data.message || 'Pemeriksaan DNS selesai.', isVerified ? 'success' : 'info');
+                }
+            } catch (e) {
+                showToast('Gagal menghubungi server verifikasi DNS.', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-stethoscope mr-1.5"></i>Cek Status DNS';
+                }
+            }
+        }
+
+        function updateNextdnsCustomerApiSnippet(keyVal) {
+            if (el('nextdnsCustomerApiKeyInput')) el('nextdnsCustomerApiKeyInput').value = keyVal || '-';
+            if (el('nextdnsCustomerApiSnippet')) {
+                const k = keyVal || '<API_KEY>';
+                el('nextdnsCustomerApiSnippet').textContent =
+`GET  ${window.location.origin}/api/integration/customer-nextdns?username=CUSTOMER_USERNAME
+POST ${window.location.origin}/api/integration/customer-nextdns/verify
+GET  ${window.location.origin}/api/integration/nextdns/profiles
+Header: X-Api-Key: ${k}`;
+            }
+        }
+
+        async function regenerateNextdnsCustomerApiKey() {
+            if (userRole !== 'admin') return;
+            showConfirmDialog({
+                title: 'Reset API Key Website Customer',
+                message: 'API Key lama tidak akan berlaku lagi di website customer eksternal. Lanjutkan membuat API Key baru?',
+                confirmLabel: 'Reset Key',
+                danger: true,
+                onConfirm: async () => {
+                    const { ok, data } = await apiPost('/api/admin/nextdns/integration-key/regenerate', { token: getAuthToken() });
+                    if (ok && data && data.success) {
+                        updateNextdnsCustomerApiSnippet(data.customerApiKey);
+                        showToast(data.message || 'API Key baru dibuat.', 'success');
+                    } else {
+                        showToast((data && data.message) || 'Gagal membuat ulang API Key.', 'error');
+                    }
+                }
+            });
+        }
+
         async function openNextdnsConfigModal() {
             if (userRole !== 'admin') return;
             if (el('nextdnsCfgErrorBox')) el('nextdnsCfgErrorBox').classList.add('hidden');
@@ -5622,6 +6020,7 @@
                     if (el('nextdnsCfgKeyHint')) el('nextdnsCfgKeyHint').classList.toggle('hidden', !c.hasApiKey);
                     if (el('btnDisableNextdnsCfg')) el('btnDisableNextdnsCfg').classList.toggle('hidden', !c.enabled);
                     updateNextdnsDohSnippetPreview();
+                    updateNextdnsCustomerApiSnippet(c.customerApiKey || '');
                 }
             } catch (e) {}
         }
@@ -5817,11 +6216,28 @@
         }
 
         function resetNextdnsFilters() {
+            if (el('nextdnsTargetProfileSelect')) el('nextdnsTargetProfileSelect').value = '';
             if (el('nextdnsSearchInput')) el('nextdnsSearchInput').value = '';
             if (el('nextdnsStatusSelect')) el('nextdnsStatusSelect').value = '';
             if (el('nextdnsFromSelect')) el('nextdnsFromSelect').value = '-6h';
             if (el('nextdnsDeviceSelect')) el('nextdnsDeviceSelect').value = '';
             loadNextdnsLogs(true, false);
+        }
+
+        function syncNextdnsTargetProfileSelect(cfg, customerProfiles) {
+            const sel = el('nextdnsTargetProfileSelect');
+            if (!sel) return;
+            const prevVal = sel.value;
+            let optsHtml = `<option value="">Profil Utama Router${cfg && cfg.profileId ? ` (${escapeHtml(cfg.profileId)})` : ''}</option>`;
+            if (Array.isArray(customerProfiles) && customerProfiles.length > 0) {
+                optsHtml += customerProfiles.map(cp =>
+                    `<option value="${escapeHtml(cp.profileId)}">${escapeHtml(cp.username)} · ${escapeHtml(cp.profileName || cp.profileId)} (${escapeHtml(cp.profileId)})</option>`
+                ).join('');
+            }
+            sel.innerHTML = optsHtml;
+            if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
+                sel.value = prevVal;
+            }
         }
 
         function updateNextdnsDeviceFilterOptions(logs) {
@@ -5924,6 +6340,7 @@
             const onboarding = el('nextdnsOnboardingNotice');
             const body = el('nextdnsLogsBody');
             const tbody = el('nextdnsLogsTableBody');
+            const targetPid = (el('nextdnsTargetProfileSelect')?.value || '').trim();
 
             if (!silent && refreshBtn) refreshBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Memuat...';
             if (reset && !append && !silent && tbody && !body.classList.contains('hidden')) {
@@ -5933,6 +6350,7 @@
             try {
                 const { ok, data } = await apiPost('/api/admin/nextdns/logs', {
                     token: getAuthToken(),
+                    profileId: targetPid,
                     status: el('nextdnsStatusSelect')?.value || '',
                     search: (el('nextdnsSearchInput')?.value || '').trim(),
                     from: el('nextdnsFromSelect')?.value || '-6h',
@@ -5940,6 +6358,10 @@
                     limit: 50,
                     cursor: append ? (nextdnsNextCursor || '') : ''
                 });
+
+                if (data && (data.config || data.customerProfiles)) {
+                    syncNextdnsTargetProfileSelect(data.config || {}, data.customerProfiles || []);
+                }
 
                 if (!data || data.configured === false) {
                     if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
@@ -5966,9 +6388,11 @@
                 }
 
                 const cfg = data.config || {};
+                const activePid = data.activeProfileId || cfg.profileId || '-';
+                const activePName = data.activeProfileName || cfg.profileName || activePid;
                 if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0';
                 if (badge) {
-                    badge.textContent = `${cfg.profileName || cfg.profileId || 'NextDNS'} (${cfg.profileId || '-'})`;
+                    badge.textContent = `${activePName} (${activePid})`;
                     badge.className = 'text-[11px] font-mono font-semibold text-emerald-700';
                 }
                 if (onboarding) onboarding.classList.add('hidden');

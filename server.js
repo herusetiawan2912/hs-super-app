@@ -75,9 +75,10 @@ let nextdnsConfig = {
     enabled: false,
     apiKey: '',
     profileId: '',
-    profileName: ''
+    profileName: '',
+    customerApiKey: ''
 };
-let executionQueue = []; 
+let executionQueue = [];
 
 const writeBackupFileSync = (filePath, dataObj) => {
     try {
@@ -160,6 +161,10 @@ const saveNextdnsConfig = () => {
     fs.writeFileSync(NEXTDNS_CONFIG_FILE, JSON.stringify(nextdnsConfig, null, 2));
     writeBackupFileSync(NEXTDNS_CONFIG_FILE, nextdnsConfig);
 };
+if (!nextdnsConfig.customerApiKey || String(nextdnsConfig.customerApiKey).trim().length < 16) {
+    nextdnsConfig.customerApiKey = 'hs_ndns_' + crypto.randomBytes(16).toString('hex');
+    try { saveNextdnsConfig(); } catch (e) {}
+}
 
 // Auto-recover accounts from local server backup if accounts.json was reset to trial-only during git pull / LFS pointer
 try {
@@ -2298,6 +2303,8 @@ app.post('/api/data/monitor', (req, res) => {
     const totalSpeedBps = devicesArr.reduce((acc, d) => acc + (Number(d.speed_bps) || 0), 0);
     res.json({
         activeCount: devicesArr.filter(d => d.status === 'online').length,
+        totalDevices: devicesArr.length,
+        totalCustomers: session.role === 'admin' ? Object.keys(accounts.customers || {}).length : undefined,
         devices: devicesArr,
         expiredDate,
         isExpired,
@@ -2590,17 +2597,75 @@ function pickBestMikrotikInterface(interfaces, preferredName) {
     return (runningList[0] || interfaces[0]).name;
 }
 
+function parseMikrotikHealthMetrics(healthRaw) {
+    let temperatureCelsius = null;
+    let temperatureLabel = '';
+    let voltage = null;
+
+    if (Array.isArray(healthRaw)) {
+        const tempPriority = ['cpu-temperature', 'temperature', 'board-temperature1', 'board-temperature2', 'sfp-temperature', 'switch-temperature'];
+        const tempItems = healthRaw.filter(it => it && typeof it === 'object' && /temp/i.test(String(it.name || '')));
+        tempItems.sort((a, b) => {
+            const ia = tempPriority.indexOf(String(a.name || '').toLowerCase());
+            const ib = tempPriority.indexOf(String(b.name || '').toLowerCase());
+            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        });
+        for (const item of tempItems) {
+            const val = parseFloat(String(item.value || '').replace(',', '.'));
+            if (!isNaN(val) && val > -40 && val < 150) {
+                temperatureCelsius = Number(val.toFixed(1));
+                temperatureLabel = String(item.name || 'Sensor').replace(/-/g, ' ');
+                break;
+            }
+        }
+        const voltItem = healthRaw.find(it => it && String(it.name || '').toLowerCase() === 'voltage');
+        if (voltItem) {
+            const v = parseFloat(String(voltItem.value || '').replace(',', '.'));
+            if (!isNaN(v)) voltage = Number(v.toFixed(1));
+        }
+    } else if (healthRaw && typeof healthRaw === 'object') {
+        const keys = ['cpu-temperature', 'temperature', 'board-temperature1', 'board-temperature'];
+        for (const k of keys) {
+            if (healthRaw[k] !== undefined && healthRaw[k] !== '') {
+                const val = parseFloat(String(healthRaw[k]).replace(',', '.'));
+                if (!isNaN(val) && val > -40 && val < 150) {
+                    temperatureCelsius = Number(val.toFixed(1));
+                    temperatureLabel = k.replace(/-/g, ' ');
+                    break;
+                }
+            }
+        }
+        if (healthRaw.voltage !== undefined && healthRaw.voltage !== '') {
+            const v = parseFloat(String(healthRaw.voltage).replace(',', '.'));
+            if (!isNaN(v)) voltage = Number(v.toFixed(1));
+        }
+    }
+
+    return {
+        temperatureCelsius,
+        temperatureLabel,
+        temperatureAvailable: temperatureCelsius !== null,
+        voltage
+    };
+}
+
 async function fetchMikrotikRouterSnapshot(cfg, overrideInterface = '') {
     const isRest = cfg.mode === 'rest-http' || cfg.mode === 'rest-https';
     let resourceRaw = {};
     let interfacesRaw = [];
     let trafficRaw = {};
+    let healthRaw = null;
     let activeInterface = String(overrideInterface || cfg.wanInterface || '').trim();
 
     if (isRest) {
         resourceRaw = await routerOsRestRequest(cfg, 'GET', '/rest/system/resource');
         const ifList = await routerOsRestRequest(cfg, 'GET', '/rest/interface');
         interfacesRaw = Array.isArray(ifList) ? ifList : [];
+        try {
+            healthRaw = await routerOsRestRequest(cfg, 'GET', '/rest/system/health');
+        } catch (e) {
+            healthRaw = null;
+        }
     } else {
         const [resList, ifList] = await routerOsApiExecute(cfg, [
             ['/system/resource/print'],
@@ -2608,6 +2673,12 @@ async function fetchMikrotikRouterSnapshot(cfg, overrideInterface = '') {
         ]);
         resourceRaw = (Array.isArray(resList) && resList[0]) || {};
         interfacesRaw = Array.isArray(ifList) ? ifList : [];
+        try {
+            const [hList] = await routerOsApiExecute(cfg, [['/system/health/print']]);
+            healthRaw = Array.isArray(hList) ? (hList.length > 1 ? hList : (hList[0] || null)) : null;
+        } catch (e) {
+            healthRaw = null;
+        }
     }
 
     const interfaces = interfacesRaw
@@ -2644,6 +2715,7 @@ async function fetchMikrotikRouterSnapshot(cfg, overrideInterface = '') {
     const usedMemory = Math.max(0, totalMemory - freeMemory);
     const memoryPercent = totalMemory > 0 ? Number(((usedMemory / totalMemory) * 100).toFixed(1)) : 0;
     const cpuLoad = Math.max(0, Math.min(100, parseInt(resourceRaw['cpu-load'] || 0, 10) || 0));
+    const healthInfo = parseMikrotikHealthMetrics(healthRaw);
     const rawRxBps = parseInt(trafficRaw['rx-bits-per-second'] || 0, 10) || 0;
     const rawTxBps = parseInt(trafficRaw['tx-bits-per-second'] || 0, 10) || 0;
     const rawRxPps = parseInt(trafficRaw['rx-packets-per-second'] || 0, 10) || 0;
@@ -2672,7 +2744,11 @@ async function fetchMikrotikRouterSnapshot(cfg, overrideInterface = '') {
             totalMemoryBytes: totalMemory,
             freeMemoryBytes: freeMemory,
             usedMemoryBytes: usedMemory,
-            memoryPercent
+            memoryPercent,
+            temperatureCelsius: healthInfo.temperatureCelsius,
+            temperatureLabel: healthInfo.temperatureLabel,
+            temperatureAvailable: healthInfo.temperatureAvailable,
+            voltage: healthInfo.voltage
         },
         activeInterface,
         interfaces,
@@ -2856,13 +2932,231 @@ app.post('/api/admin/mikrotik/router-telemetry', async (req, res) => {
     }
 });
 
-// ================= NEXTDNS INTERNET ACTIVITY LOGS PROXY =================
-function sanitizeNextdnsConfigForClient(cfg = nextdnsConfig) {
-    return {
+// ================= NEXTDNS INTERNET ACTIVITY LOGS PROXY & CUSTOMER API =================
+function sanitizeNextdnsConfigForClient(cfg = nextdnsConfig, includeIntegrationKey = false) {
+    const out = {
         enabled: Boolean(cfg.enabled),
         hasApiKey: Boolean(cfg.apiKey && String(cfg.apiKey).length > 0),
         profileId: String(cfg.profileId || ''),
         profileName: String(cfg.profileName || '')
+    };
+    if (includeIntegrationKey) {
+        out.customerApiKey = String(cfg.customerApiKey || '');
+    }
+    return out;
+}
+
+function getAssignedCustomerNextdnsList() {
+    const list = [];
+    for (const [uname, cust] of Object.entries(accounts.customers || {})) {
+        if (cust && cust.nextdnsProfileId) {
+            list.push({
+                username: uname,
+                profileId: String(cust.nextdnsProfileId),
+                profileName: String(cust.nextdnsProfileName || cust.nextdnsProfileId)
+            });
+        }
+    }
+    return list;
+}
+
+function isValidNextdnsProfileId(pid) {
+    return /^[a-zA-Z0-9_-]{3,32}$/.test(String(pid || '').trim());
+}
+
+function timingSafeKeyCompare(a, b) {
+    const bufA = Buffer.from(String(a || ''), 'utf8');
+    const bufB = Buffer.from(String(b || ''), 'utf8');
+    if (!bufA.length || bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function authorizeNextdnsIntegration(req) {
+    const headerApiKey = String(req.headers['x-api-key'] || '').trim();
+    const authHeader = String(req.headers.authorization || '').trim();
+    const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+    const candidateToken = String((req.body && req.body.token) || (req.query && req.query.token) || bearer || '').trim();
+    const expectedKey = String(process.env.CUSTOMER_NEXTDNS_API_KEY || nextdnsConfig.customerApiKey || '').trim();
+
+    if (expectedKey && (timingSafeKeyCompare(headerApiKey, expectedKey) || timingSafeKeyCompare(bearer, expectedKey))) {
+        return { authorized: true, mode: 'api-key', role: 'integration' };
+    }
+    if (candidateToken && accounts.tokens[candidateToken]) {
+        const session = accounts.tokens[candidateToken];
+        return { authorized: true, mode: 'session', role: session.role, username: session.username };
+    }
+    return { authorized: false };
+}
+
+function buildCustomerNextdnsGuidePayload(username, custObj) {
+    const pid = String((custObj && custObj.nextdnsProfileId) || '').trim();
+    const pName = String((custObj && custObj.nextdnsProfileName) || pid).trim();
+    if (!pid) {
+        return {
+            configured: false,
+            username,
+            profileId: '',
+            profileName: '',
+            endpoints: null,
+            guides: []
+        };
+    }
+    const doh = `https://dns.nextdns.io/${pid}`;
+    const dot = `${pid}.dns.nextdns.io`;
+    return {
+        configured: true,
+        username,
+        profileId: pid,
+        profileName: pName,
+        endpoints: {
+            doh,
+            dot,
+            ipv6Primary: '2a07:a8c0::' + pid.padStart(6, '0').slice(0, 6),
+            ipv6Secondary: '2a07:a8c1::' + pid.padStart(6, '0').slice(0, 6),
+            setupPageUrl: `https://my.nextdns.io/${pid}/setup`,
+            testUrl: 'https://test.nextdns.io'
+        },
+        guides: [
+            {
+                id: 'android',
+                title: 'Android (Private DNS)',
+                steps: [
+                    'Buka Pengaturan (Settings) → Jaringan & Internet (Network & Internet) → DNS Pribadi (Private DNS).',
+                    'Pilih Nama host penyedia DNS pribadi (Private DNS provider hostname).',
+                    `Masukkan: ${dot}`,
+                    'Tekan Simpan lalu klik tombol "Cek Status DNS" untuk memastikan sudah aktif.'
+                ],
+                copyValue: dot
+            },
+            {
+                id: 'windows',
+                title: 'Windows 11 / Browser (DNS-over-HTTPS)',
+                steps: [
+                    'Di Chrome/Edge: Buka Pengaturan → Privasi & Keamanan → Keamanan → Gunakan DNS Aman → Kustom.',
+                    `Masukkan URL DoH: ${doh}`,
+                    'Atau di Windows 11 Network Properties → Edit DNS → Preferred DNS over HTTPS: On (Manual template) dan isi alamat DoH tersebut.'
+                ],
+                copyValue: doh
+            },
+            {
+                id: 'ios',
+                title: 'iPhone / iPad / macOS',
+                steps: [
+                    'Unduh aplikasi resmi NextDNS dari App Store, atau pasang profil konfigurasi DNS terenkripsi.',
+                    `Aktifkan NextDNS lalu masukkan Profile ID: ${pid} di pengaturan aplikasi.`,
+                    'Pastikan VPN/DNS lain tidak bentrok, lalu uji koneksi di bawah.'
+                ],
+                copyValue: pid
+            },
+            {
+                id: 'mikrotik',
+                title: 'Router MikroTik Pelanggan (DoH)',
+                steps: [
+                    'Buka Winbox → New Terminal pada router MikroTik Anda.',
+                    'Impor sertifikat Root CA lalu arahkan Use DoH Server ke URL NextDNS profil Anda.'
+                ],
+                copyValue: `/tool fetch url="https://curl.se/ca/cacert.pem"\n/certificate import file-name=cacert.pem passphrase=""\n/ip dns set use-doh-server="${doh}" verify-doh-certificate=yes allow-remote-requests=yes`
+            }
+        ]
+    };
+}
+
+async function verifyCustomerNextdnsStatus(username, custObj, clientTestResult = null) {
+    const pid = String((custObj && custObj.nextdnsProfileId) || '').trim();
+    if (!pid) {
+        return {
+            success: true,
+            configured: false,
+            verified: false,
+            statusCode: 'unassigned',
+            message: 'Admin belum menerapkan Profile NextDNS untuk akun customer ini.'
+        };
+    }
+
+    const clientCheck = clientTestResult && typeof clientTestResult === 'object' ? clientTestResult : null;
+    const browserOk = Boolean(clientCheck && String(clientCheck.status || '').toLowerCase() === 'ok');
+    const browserClientId = clientCheck && clientCheck.client ? String(clientCheck.client).trim() : '';
+    const browserMatchesProfile = browserOk && (!browserClientId || browserClientId.toLowerCase() === pid.toLowerCase());
+    const browserProto = clientCheck && clientCheck.protocol ? String(clientCheck.protocol) : '';
+
+    let apiReachable = false;
+    let recentLogsCount = 0;
+    let queries24h = 0;
+    let blocked24h = 0;
+    let lastQueryAt = null;
+    let activeProtocol = browserProto || '';
+    let lastClientIp = (clientCheck && clientCheck.srcIP) ? String(clientCheck.srcIP) : '';
+    let apiError = '';
+
+    if (nextdnsConfig.apiKey) {
+        try {
+            const pidEnc = encodeURIComponent(pid);
+            const [logsRes, statusRes] = await Promise.all([
+                nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/logs?from=-1h&sort=desc&limit=10`),
+                nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/analytics/status?from=-24h`).catch(() => null)
+            ]);
+            apiReachable = true;
+            const list = Array.isArray(logsRes && logsRes.data) ? logsRes.data : [];
+            recentLogsCount = list.length;
+            if (list.length > 0) {
+                lastQueryAt = list[0].timestamp || null;
+                if (!activeProtocol && list[0].protocol) activeProtocol = String(list[0].protocol);
+                if (!lastClientIp && list[0].clientIp) lastClientIp = String(list[0].clientIp);
+            }
+            if (statusRes && Array.isArray(statusRes.data)) {
+                statusRes.data.forEach(s => {
+                    const q = parseInt(s.queries || 0, 10) || 0;
+                    queries24h += q;
+                    if (s.status === 'blocked') blocked24h += q;
+                });
+            }
+        } catch (err) {
+            apiError = err.message || 'Gagal membaca telemetry NextDNS.';
+        }
+    }
+
+    const lastQueryAgeMin = lastQueryAt ? Math.max(0, Math.round((Date.now() - new Date(lastQueryAt).getTime()) / 60000)) : null;
+    const recentTrafficActive = lastQueryAgeMin !== null && lastQueryAgeMin <= 15;
+    const verified = browserMatchesProfile || recentTrafficActive;
+
+    let statusCode = 'unverified';
+    let message = 'Belum terdeteksi query DNS masuk pada profil NextDNS Anda.';
+    if (browserMatchesProfile && recentTrafficActive) {
+        statusCode = 'verified_both';
+        message = `NextDNS aktif (${activeProtocol || 'Encrypted DNS'}). Perangkat terhubung dan log profil menerima query terbaru.`;
+    } else if (browserMatchesProfile) {
+        statusCode = 'verified_device';
+        message = `Perangkat Anda terhubung ke NextDNS (${activeProtocol || 'Encrypted'}).${!apiReachable ? ' (Cek log server menunggu API key admin.)' : ''}`;
+    } else if (browserOk && browserClientId && browserClientId.toLowerCase() !== pid.toLowerCase()) {
+        statusCode = 'wrong_profile';
+        message = `Perangkat terhubung ke NextDNS, tetapi memakai Profile ID lain (${browserClientId}), bukan ${pid}.`;
+    } else if (recentTrafficActive) {
+        statusCode = 'verified_profile_logs';
+        message = `Profil NextDNS menerima query DNS (${lastQueryAgeMin === 0 ? 'baru saja' : `${lastQueryAgeMin} menit lalu`}) via ${activeProtocol || 'DNS'}.`;
+    } else if (apiError) {
+        statusCode = 'api_warning';
+        message = `Periksa kembali pengaturan DNS perangkat Anda menuju ${pid}.dns.nextdns.io.`;
+    }
+
+    return {
+        success: true,
+        configured: true,
+        verified,
+        statusCode,
+        username,
+        profileId: pid,
+        profileName: String(custObj.nextdnsProfileName || pid),
+        browserCheckStatus: clientCheck ? String(clientCheck.status || 'unknown') : 'not_run',
+        browserMatchedProfile: browserMatchesProfile,
+        activeProtocol: activeProtocol || '-',
+        lastQueryAt,
+        lastQueryAgeMinutes: lastQueryAgeMin,
+        recentLogsCount1h: recentLogsCount,
+        queries24h,
+        blocked24h,
+        lastClientIp: lastClientIp || '-',
+        apiReachable,
+        message
     };
 }
 
@@ -2920,7 +3214,20 @@ function nextdnsApiRequest(apiKey, apiPath, timeoutMs = 6000) {
 app.post('/api/admin/nextdns/config/get', (req, res) => {
     const session = accounts.tokens[req.body.token];
     if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
-    return res.json({ success: true, config: sanitizeNextdnsConfigForClient() });
+    return res.json({ success: true, config: sanitizeNextdnsConfigForClient(nextdnsConfig, true) });
+});
+
+app.post('/api/admin/nextdns/integration-key/regenerate', (req, res) => {
+    const session = accounts.tokens[req.body.token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+    nextdnsConfig.customerApiKey = 'hs_ndns_' + crypto.randomBytes(16).toString('hex');
+    saveNextdnsConfig();
+    writeSystemLog('NEXTDNS-CONFIG', 'REGENERATE-CUSTOMER-API-KEY', { operator: session.username });
+    return res.json({
+        success: true,
+        message: 'API Key integrasi website customer berhasil diperbarui.',
+        customerApiKey: nextdnsConfig.customerApiKey
+    });
 });
 
 app.post('/api/admin/nextdns/profiles', async (req, res) => {
@@ -2959,14 +3266,14 @@ app.post('/api/admin/nextdns/config/save', async (req, res) => {
         return res.json({
             success: true,
             message: 'Integrasi NextDNS dinonaktifkan.',
-            config: sanitizeNextdnsConfigForClient()
+            config: sanitizeNextdnsConfigForClient(nextdnsConfig, true)
         });
     }
 
     if (!nextKey) {
         return res.status(400).json({ success: false, message: 'API Key NextDNS wajib diisi.' });
     }
-    if (!cleanProfileId || !/^[a-zA-Z0-9_-]{3,32}$/.test(cleanProfileId)) {
+    if (!cleanProfileId || !isValidNextdnsProfileId(cleanProfileId)) {
         return res.status(400).json({ success: false, message: 'Profile ID NextDNS tidak valid (contoh: abc123).' });
     }
 
@@ -2981,6 +3288,7 @@ app.post('/api/admin/nextdns/config/save', async (req, res) => {
     }
 
     nextdnsConfig = {
+        ...nextdnsConfig,
         enabled: true,
         apiKey: nextKey,
         profileId: cleanProfileId,
@@ -2996,28 +3304,34 @@ app.post('/api/admin/nextdns/config/save', async (req, res) => {
     return res.json({
         success: true,
         message: `Terhubung ke profil NextDNS "${profileName}" (${cleanProfileId})!`,
-        config: sanitizeNextdnsConfigForClient()
+        config: sanitizeNextdnsConfigForClient(nextdnsConfig, true)
     });
 });
 
 app.post('/api/admin/nextdns/logs', async (req, res) => {
-    const { token, status, search, device, from, limit, cursor } = req.body;
+    const { token, status, search, device, from, limit, cursor, profileId: reqProfileId } = req.body;
     const session = accounts.tokens[token];
     if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
 
-    const cfgSafe = sanitizeNextdnsConfigForClient();
-    if (!nextdnsConfig.enabled || !nextdnsConfig.apiKey || !nextdnsConfig.profileId) {
+    const cfgSafe = sanitizeNextdnsConfigForClient(nextdnsConfig, true);
+    const customerProfiles = getAssignedCustomerNextdnsList();
+    const overridePid = String(reqProfileId || '').trim();
+    const targetPid = (overridePid && isValidNextdnsProfileId(overridePid)) ? overridePid : nextdnsConfig.profileId;
+
+    if (!nextdnsConfig.apiKey || !targetPid || (!overridePid && !nextdnsConfig.enabled)) {
         return res.json({
             success: true,
             configured: false,
             config: cfgSafe,
+            customerProfiles,
+            activeProfileId: '',
             logs: [],
             summary: null,
             nextCursor: null
         });
     }
 
-    const allowedFrom = new Set(['-1h', '-6h', '-24h', '-7d', '-30d']);
+    const allowedFrom = new Set(['-1h', '-6h', '-24h', '-7d', '-30d', '-60d', '-90d', '-1M', '-2M', '-3M']);
     const cleanFrom = allowedFrom.has(String(from || '')) ? String(from) : '-6h';
     const allowedStatus = new Set(['blocked', 'allowed', 'default', 'error']);
     const cleanStatus = allowedStatus.has(String(status || '')) ? String(status) : '';
@@ -3035,14 +3349,14 @@ app.post('/api/admin/nextdns/logs', async (req, res) => {
     if (cleanDevice) params.set('device', cleanDevice);
     if (cleanCursor) params.set('cursor', cleanCursor);
 
-    const pidEnc = encodeURIComponent(nextdnsConfig.profileId);
+    const pidEnc = encodeURIComponent(targetPid);
     try {
         const requests = [
-            nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/logs?${params.toString()}`)
+            nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/logs?${params.toString()}`, 9000)
         ];
         if (!cleanCursor) {
             requests.push(
-                nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/analytics/status?from=${encodeURIComponent(cleanFrom)}`)
+                nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/analytics/status?from=${encodeURIComponent(cleanFrom)}`, 9000)
                     .catch(() => null)
             );
         }
@@ -3090,10 +3404,14 @@ app.post('/api/admin/nextdns/logs', async (req, res) => {
             ? String(logsRes.meta.pagination.cursor)
             : null;
 
+        const matchedCust = customerProfiles.find(cp => cp.profileId === targetPid);
         return res.json({
             success: true,
             configured: true,
             config: cfgSafe,
+            customerProfiles,
+            activeProfileId: targetPid,
+            activeProfileName: matchedCust ? `${matchedCust.username} · ${matchedCust.profileName}` : (cfgSafe.profileName || targetPid),
             logs,
             summary,
             nextCursor,
@@ -3104,8 +3422,103 @@ app.post('/api/admin/nextdns/logs', async (req, res) => {
             success: false,
             configured: true,
             config: cfgSafe,
+            customerProfiles,
+            activeProfileId: targetPid,
             message: err.message || 'Gagal mengambil log aktivitas dari NextDNS.'
         });
+    }
+});
+
+// Customer NextDNS Profile & DNS Verification (In-App + External Website Integration)
+app.post('/api/customer/nextdns/profile', (req, res) => {
+    const { token, username: reqUsername } = req.body;
+    const session = accounts.tokens[token];
+    if (!session) return res.status(403).json({ success: false, message: 'Sesi login tidak valid.' });
+
+    const targetUser = (session.role === 'admin' && reqUsername) ? String(reqUsername).trim() : session.username;
+    const cust = accounts.customers[targetUser];
+    if (!cust) {
+        return res.status(404).json({ success: false, message: 'Data customer tidak ditemukan.' });
+    }
+    return res.json({ success: true, ...buildCustomerNextdnsGuidePayload(targetUser, cust) });
+});
+
+app.get('/api/customer/nextdns/profile', (req, res) => {
+    const auth = authorizeNextdnsIntegration(req);
+    if (!auth.authorized) return res.status(403).json({ success: false, message: 'Token atau API Key tidak valid.' });
+    const targetUser = (auth.role === 'customer') ? auth.username : String(req.query.username || '').trim();
+    if (!targetUser || !accounts.customers[targetUser]) {
+        return res.status(404).json({ success: false, message: 'Data customer tidak ditemukan.' });
+    }
+    return res.json({ success: true, ...buildCustomerNextdnsGuidePayload(targetUser, accounts.customers[targetUser]) });
+});
+
+app.post('/api/customer/nextdns/verify', async (req, res) => {
+    const { token, username: reqUsername, clientTestResult } = req.body;
+    const session = accounts.tokens[token];
+    if (!session) return res.status(403).json({ success: false, message: 'Sesi login tidak valid.' });
+
+    const targetUser = (session.role === 'admin' && reqUsername) ? String(reqUsername).trim() : session.username;
+    const cust = accounts.customers[targetUser];
+    if (!cust) {
+        return res.status(404).json({ success: false, message: 'Data customer tidak ditemukan.' });
+    }
+    const result = await verifyCustomerNextdnsStatus(targetUser, cust, clientTestResult);
+    return res.json(result);
+});
+
+app.get('/api/integration/customer-nextdns', (req, res) => {
+    const auth = authorizeNextdnsIntegration(req);
+    if (!auth.authorized) {
+        return res.status(403).json({ success: false, message: 'Sertakan header X-Api-Key atau Authorization Bearer token yang valid.' });
+    }
+    const targetUser = (auth.role === 'customer') ? auth.username : String(req.query.username || '').trim();
+    if (!targetUser) {
+        return res.status(400).json({ success: false, message: 'Parameter ?username= wajib diisi.' });
+    }
+    const cust = accounts.customers[targetUser];
+    if (!cust) {
+        return res.status(404).json({ success: false, message: `Customer "${targetUser}" tidak ditemukan.` });
+    }
+    return res.json({
+        success: true,
+        ...buildCustomerNextdnsGuidePayload(targetUser, cust)
+    });
+});
+
+app.post('/api/integration/customer-nextdns/verify', async (req, res) => {
+    const auth = authorizeNextdnsIntegration(req);
+    if (!auth.authorized) {
+        return res.status(403).json({ success: false, message: 'Sertakan header X-Api-Key atau Authorization Bearer token yang valid.' });
+    }
+    const targetUser = (auth.role === 'customer') ? auth.username : String((req.body && req.body.username) || (req.query && req.query.username) || '').trim();
+    if (!targetUser) {
+        return res.status(400).json({ success: false, message: 'Field username wajib diisi.' });
+    }
+    const cust = accounts.customers[targetUser];
+    if (!cust) {
+        return res.status(404).json({ success: false, message: `Customer "${targetUser}" tidak ditemukan.` });
+    }
+    const result = await verifyCustomerNextdnsStatus(targetUser, cust, req.body && req.body.clientTestResult);
+    return res.json(result);
+});
+
+app.get('/api/integration/nextdns/profiles', async (req, res) => {
+    const auth = authorizeNextdnsIntegration(req);
+    if (!auth.authorized || auth.role === 'customer') {
+        return res.status(403).json({ success: false, message: 'Memerlukan X-Api-Key integrasi atau token Admin.' });
+    }
+    if (!nextdnsConfig.apiKey) {
+        return res.status(400).json({ success: false, message: 'API Key NextDNS belum dikonfigurasi oleh Admin.' });
+    }
+    try {
+        const result = await nextdnsApiRequest(nextdnsConfig.apiKey, '/profiles');
+        const profiles = Array.isArray(result.data)
+            ? result.data.map(p => ({ id: String(p.id || ''), name: String(p.name || p.id || 'Profil') })).filter(p => p.id)
+            : [];
+        return res.json({ success: true, profiles, assignedCustomers: getAssignedCustomerNextdnsList() });
+    } catch (err) {
+        return res.status(502).json({ success: false, message: err.message || 'Gagal membaca daftar profil NextDNS.' });
     }
 });
 
@@ -3218,13 +3631,14 @@ app.post('/api/payment/delete', (req, res) => {
 
 // ================= MANAJEMEN AKUN CUSTOMER WEB =================
 app.post('/api/admin/create-user', async (req, res) => { 
-    const { token, username, password, email, allowedUsers, expiredDate, oldUsername, allowedProfiles, maxUserLimit, hargaPerBulan, waktuTungguNilai, waktuTungguSatuan } = req.body; 
+    const { token, username, password, email, allowedUsers, expiredDate, oldUsername, allowedProfiles, maxUserLimit, hargaPerBulan, waktuTungguNilai, waktuTungguSatuan, nextdnsProfileId, nextdnsProfileName } = req.body; 
     const session = accounts.tokens[token];
     if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
     const cleanUser = String(username || '').trim();
     const cleanPass = String(password || '').trim();
     if (!cleanUser || !cleanPass) return res.json({ success: false, message: 'Username dan password customer wajib diisi!' });
 
+    const existingCust = (oldUsername && accounts.customers[oldUsername]) || accounts.customers[cleanUser] || {};
     if (oldUsername && oldUsername !== cleanUser) delete accounts.customers[oldUsername]; 
     let finalExpired = "Unlimited";
     if (expiredDate && String(expiredDate).trim() && expiredDate !== "Unlimited") {
@@ -3238,10 +3652,50 @@ app.post('/api/admin/create-user', async (req, res) => {
         else { processedRules = String(allowedUsers).split(',').map(s => String(s).trim()).filter(s => s.length > 0); }
     }
 
-    accounts.customers[cleanUser] = { password: cleanPass, email: email || "", allowedUsers: processedRules, expiredDate: finalExpired, allowedProfiles: allowedProfiles ? String(allowedProfiles).split(',').map(s=>s.trim()).filter(Boolean) : ['default'], maxUserLimit: maxUserLimit ? parseInt(maxUserLimit) : 5, hargaPerBulan: hargaPerBulan ? parseInt(hargaPerBulan) : 0, waktuTungguNilai: waktuTungguNilai || "60", waktuTungguSatuan: waktuTungguSatuan || "menit" }; 
+    let finalNextdnsId = existingCust.nextdnsProfileId || '';
+    let finalNextdnsName = existingCust.nextdnsProfileName || '';
+    if (nextdnsProfileId !== undefined) {
+        const cleanNdnsId = String(nextdnsProfileId || '').trim();
+        if (!cleanNdnsId) {
+            finalNextdnsId = '';
+            finalNextdnsName = '';
+        } else {
+            if (!isValidNextdnsProfileId(cleanNdnsId)) {
+                return res.json({ success: false, message: 'Format Profile ID NextDNS tidak valid (hanya huruf, angka, - atau _, 3–32 karakter).' });
+            }
+            finalNextdnsId = cleanNdnsId;
+            finalNextdnsName = String(nextdnsProfileName || '').trim() || cleanNdnsId;
+            if (nextdnsConfig.apiKey && (!nextdnsProfileName || nextdnsProfileName === cleanNdnsId)) {
+                try {
+                    const pInfo = await nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${encodeURIComponent(cleanNdnsId)}`, 3000);
+                    if (pInfo && pInfo.data && pInfo.data.name) finalNextdnsName = String(pInfo.data.name);
+                } catch (e) {}
+            }
+        }
+    }
+
+    accounts.customers[cleanUser] = {
+        password: cleanPass,
+        email: email || "",
+        allowedUsers: processedRules,
+        expiredDate: finalExpired,
+        allowedProfiles: allowedProfiles ? String(allowedProfiles).split(',').map(s=>s.trim()).filter(Boolean) : ['default'],
+        maxUserLimit: maxUserLimit ? parseInt(maxUserLimit) : 5,
+        hargaPerBulan: hargaPerBulan ? parseInt(hargaPerBulan) : 0,
+        waktuTungguNilai: waktuTungguNilai || "60",
+        waktuTungguSatuan: waktuTungguSatuan || "menit",
+        nextdnsProfileId: finalNextdnsId,
+        nextdnsProfileName: finalNextdnsName
+    }; 
     saveAccounts(); 
     
-    writeSystemLog("ADMIN-MANAGE-CUSTOMER", "CUSTOMER-SAVED-OR-UPDATED", { customer_username: cleanUser, max_limit: maxUserLimit, penanda: processedRules, expiredDate: finalExpired });
+    writeSystemLog("ADMIN-MANAGE-CUSTOMER", "CUSTOMER-SAVED-OR-UPDATED", {
+        customer_username: cleanUser,
+        max_limit: maxUserLimit,
+        penanda: processedRules,
+        expiredDate: finalExpired,
+        nextdnsProfileId: finalNextdnsId || '-'
+    });
     res.json({ success: true, message: `Data customer "${cleanUser}" berhasil disimpan.` }); 
 });
 
