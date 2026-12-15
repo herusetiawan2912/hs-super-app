@@ -3707,6 +3707,47 @@ app.post('/api/admin/nextdns/integration-key/regenerate', (req, res) => {
     });
 });
 
+let nextdnsProfilesCache = { apiKeyHash: '', fetchedAt: 0, profiles: [] };
+
+async function fetchAllNextdnsProfiles(apiKey, useCache = false) {
+    const cleanKey = String(apiKey || '').trim();
+    if (!cleanKey) return [];
+    const keyHash = crypto.createHash('sha256').update(cleanKey).digest('hex');
+    if (useCache && nextdnsProfilesCache.apiKeyHash === keyHash && (Date.now() - nextdnsProfilesCache.fetchedAt) < 20000) {
+        return nextdnsProfilesCache.profiles;
+    }
+
+    const collected = [];
+    const seenIds = new Set();
+    let cursor = '';
+    const seenCursors = new Set();
+
+    for (let page = 0; page < 20; page++) {
+        const qs = new URLSearchParams({ limit: '100' });
+        if (cursor) qs.set('cursor', cursor);
+        const result = await nextdnsApiRequest(cleanKey, `/profiles?${qs.toString()}`, 8000);
+        const items = Array.isArray(result && result.data) ? result.data : [];
+        for (const p of items) {
+            const id = String((p && p.id) || '').trim();
+            if (!id || seenIds.has(id)) continue;
+            seenIds.add(id);
+            collected.push({
+                id,
+                name: String((p && p.name) || id || 'Profil')
+            });
+        }
+        const nextCur = result && result.meta && result.meta.pagination && result.meta.pagination.cursor
+            ? String(result.meta.pagination.cursor).trim()
+            : '';
+        if (!nextCur || seenCursors.has(nextCur) || items.length === 0) break;
+        seenCursors.add(nextCur);
+        cursor = nextCur;
+    }
+
+    nextdnsProfilesCache = { apiKeyHash: keyHash, fetchedAt: Date.now(), profiles: collected };
+    return collected;
+}
+
 app.post('/api/admin/nextdns/profiles', async (req, res) => {
     const { token, apiKey } = req.body;
     const session = accounts.tokens[token];
@@ -3717,10 +3758,7 @@ app.post('/api/admin/nextdns/profiles', async (req, res) => {
         return res.status(400).json({ success: false, message: 'Masukkan API Key NextDNS terlebih dahulu.' });
     }
     try {
-        const result = await nextdnsApiRequest(keyToUse, '/profiles');
-        const list = Array.isArray(result.data)
-            ? result.data.map(p => ({ id: String(p.id || ''), name: String(p.name || p.id || 'Profil') })).filter(p => p.id)
-            : [];
+        const list = await fetchAllNextdnsProfiles(keyToUse, false);
         return res.json({ success: true, profiles: list });
     } catch (err) {
         return res.status(400).json({ success: false, message: err.message || 'Gagal mengambil daftar profil NextDNS.' });
@@ -3838,7 +3876,11 @@ app.post('/api/admin/nextdns/logs', async (req, res) => {
             );
         }
 
-        const [logsRes, statusRes] = await Promise.all(requests);
+        const [logsRes, statusRes, allProfilesRes] = await Promise.all([
+            ...requests,
+            fetchAllNextdnsProfiles(nextdnsConfig.apiKey, Boolean(cleanCursor)).catch(() => [])
+        ]);
+        const allProfiles = Array.isArray(allProfilesRes) ? allProfilesRes : [];
         const rawLogs = Array.isArray(logsRes && logsRes.data) ? logsRes.data : [];
         const logs = rawLogs.map(item => ({
             timestamp: item.timestamp || '',
@@ -3882,13 +3924,17 @@ app.post('/api/admin/nextdns/logs', async (req, res) => {
             : null;
 
         const matchedCust = customerProfiles.find(cp => cp.profileId === targetPid);
+        const matchedAccountProfile = allProfiles.find(p => p.id === targetPid);
         return res.json({
             success: true,
             configured: true,
             config: cfgSafe,
             customerProfiles,
+            allProfiles,
             activeProfileId: targetPid,
-            activeProfileName: matchedCust ? `${matchedCust.username} · ${matchedCust.profileName}` : (cfgSafe.profileName || targetPid),
+            activeProfileName: matchedCust
+                ? `${matchedCust.username} · ${matchedCust.profileName}`
+                : (matchedAccountProfile ? matchedAccountProfile.name : (cfgSafe.profileName || targetPid)),
             logs,
             summary,
             nextCursor,
@@ -3989,10 +4035,7 @@ app.get('/api/integration/nextdns/profiles', async (req, res) => {
         return res.status(400).json({ success: false, message: 'API Key NextDNS belum dikonfigurasi oleh Admin.' });
     }
     try {
-        const result = await nextdnsApiRequest(nextdnsConfig.apiKey, '/profiles');
-        const profiles = Array.isArray(result.data)
-            ? result.data.map(p => ({ id: String(p.id || ''), name: String(p.name || p.id || 'Profil') })).filter(p => p.id)
-            : [];
+        const profiles = await fetchAllNextdnsProfiles(nextdnsConfig.apiKey, false);
         return res.json({ success: true, profiles, assignedCustomers: getAssignedCustomerNextdnsList() });
     } catch (err) {
         return res.status(502).json({ success: false, message: err.message || 'Gagal membaca daftar profil NextDNS.' });

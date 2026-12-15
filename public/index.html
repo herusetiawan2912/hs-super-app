@@ -6679,16 +6679,36 @@ X-Api-Key: ${k}
             onNextdnsTargetProfileChange();
         }
 
-        function syncNextdnsTargetProfileSelect(cfg, customerProfiles) {
+        function syncNextdnsTargetProfileSelect(cfg, customerProfiles, allProfiles) {
             const sel = el('nextdnsTargetProfileSelect');
             if (!sel) return;
             const prevVal = sel.value;
-            let optsHtml = `<option value="">Profil Utama Router${cfg && cfg.profileId ? ` (${escapeHtml(cfg.profileId)})` : ''}</option>`;
+            const mainId = cfg && cfg.profileId ? String(cfg.profileId) : '';
+            const mainName = cfg && cfg.profileName ? String(cfg.profileName) : '';
+            const mainLabel = mainName && mainName !== mainId
+                ? `Profil Utama: ${mainName} (${mainId})`
+                : `Profil Utama Router${mainId ? ` (${mainId})` : ''}`;
+            let optsHtml = `<option value="">${escapeHtml(mainLabel)}</option>`;
+
+            if (Array.isArray(allProfiles) && allProfiles.length > 0) {
+                const otherProfiles = allProfiles.filter(p => p && p.id && p.id !== mainId);
+                if (otherProfiles.length > 0) {
+                    optsHtml += `<optgroup label="Semua Profil NextDNS (${otherProfiles.length})">`;
+                    optsHtml += otherProfiles.map(p =>
+                        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name || p.id)} (${escapeHtml(p.id)})</option>`
+                    ).join('');
+                    optsHtml += `</optgroup>`;
+                }
+            }
+
             if (Array.isArray(customerProfiles) && customerProfiles.length > 0) {
+                optsHtml += `<optgroup label="Profil Terpasang ke Pelanggan (${customerProfiles.length})">`;
                 optsHtml += customerProfiles.map(cp =>
                     `<option value="${escapeHtml(cp.profileId)}">${escapeHtml(cp.username)} · ${escapeHtml(cp.profileName || cp.profileId)} (${escapeHtml(cp.profileId)})</option>`
                 ).join('');
+                optsHtml += `</optgroup>`;
             }
+
             sel.innerHTML = optsHtml;
             if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
                 sel.value = prevVal;
@@ -6814,8 +6834,8 @@ X-Api-Key: ${k}
                     cursor: append ? (nextdnsNextCursor || '') : ''
                 });
 
-                if (data && (data.config || data.customerProfiles)) {
-                    syncNextdnsTargetProfileSelect(data.config || {}, data.customerProfiles || []);
+                if (data && (data.config || data.customerProfiles || data.allProfiles)) {
+                    syncNextdnsTargetProfileSelect(data.config || {}, data.customerProfiles || [], data.allProfiles || []);
                 }
 
                 if (!data || data.configured === false) {
