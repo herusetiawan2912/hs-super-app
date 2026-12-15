@@ -2178,18 +2178,25 @@ Header: X-Api-Key: &lt;API_KEY&gt;</pre>
                     <!-- Connected NextDNS Body -->
                     <div id="nextdnsLogsBody" class="hidden space-y-4">
                         <!-- Profile Target + Sub-view Switcher -->
-                        <div class="liquid-glass rounded-[22px] p-3 sm:px-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="liquid-glass rounded-[22px] p-3 sm:px-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <button type="button" id="btnSubNdnsLogs" onclick="switchNextdnsSubView('logs')" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white transition-colors whitespace-nowrap">
+                                <button type="button" id="btnSubNdnsLogs" onclick="switchNextdnsSubView('logs')" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 dark:bg-blue-600 text-white transition-colors whitespace-nowrap">
                                     <i class="fa-solid fa-list-ul mr-1.5"></i>Log Aktivitas DNS
                                 </button>
-                                <button type="button" id="btnSubNdnsParental" onclick="switchNextdnsSubView('parental')" class="px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-700 bg-white/75 border border-slate-900/10 hover:bg-white transition-colors whitespace-nowrap">
+                                <button type="button" id="btnSubNdnsParental" onclick="switchNextdnsSubView('parental')" class="px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-200 bg-white/75 dark:bg-slate-800/80 border border-slate-900/10 dark:border-white/10 hover:bg-white transition-colors whitespace-nowrap">
                                     <i class="fa-solid fa-child-reaching mr-1.5 text-rose-600 dark:text-rose-400"></i>Kontrol Orang Tua &amp; Aplikasi
                                 </button>
                             </div>
-                            <div class="flex items-center gap-2 min-w-0 md:min-w-[280px]">
-                                <label for="nextdnsTargetProfileSelect" class="text-[11px] font-semibold text-slate-600 whitespace-nowrap shrink-0">Profil Target:</label>
-                                <select id="nextdnsTargetProfileSelect" onchange="onNextdnsTargetProfileChange()" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+                                <div class="inline-flex items-center p-1 rounded-xl bg-slate-900/5 dark:bg-slate-900/60 border border-slate-900/10 dark:border-white/10 shrink-0">
+                                    <button type="button" id="btnNdnsScopeCustomers" onclick="switchNextdnsProfileScope('customers')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs transition-colors whitespace-nowrap">
+                                        Profil Pelanggan (<span id="ndnsCountCustomers">0</span>)
+                                    </button>
+                                    <button type="button" id="btnNdnsScopeAll" onclick="switchNextdnsProfileScope('all')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap">
+                                        Semua Profil NextDNS (<span id="ndnsCountAll">0</span>)
+                                    </button>
+                                </div>
+                                <select id="nextdnsTargetProfileSelect" onchange="onNextdnsTargetProfileChange()" class="liquid-input w-full sm:w-64 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
                                     <option value="">Profil Utama Router</option>
                                 </select>
                             </div>
@@ -6355,11 +6362,11 @@ X-Api-Key: ${k}
 
             if (btnLogs && btnParental) {
                 if (nextdnsSubView === 'logs') {
-                    btnLogs.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white transition-colors whitespace-nowrap';
-                    btnParental.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-700 bg-white/75 border border-slate-900/10 hover:bg-white transition-colors whitespace-nowrap';
+                    btnLogs.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 dark:bg-blue-600 text-white transition-colors whitespace-nowrap';
+                    btnParental.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-200 bg-white/75 dark:bg-slate-800/80 border border-slate-900/10 dark:border-white/10 hover:bg-white transition-colors whitespace-nowrap';
                 } else {
-                    btnParental.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white transition-colors whitespace-nowrap';
-                    btnLogs.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-700 bg-white/75 border border-slate-900/10 hover:bg-white transition-colors whitespace-nowrap';
+                    btnParental.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 dark:bg-blue-600 text-white transition-colors whitespace-nowrap';
+                    btnLogs.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-200 bg-white/75 dark:bg-slate-800/80 border border-slate-900/10 dark:border-white/10 hover:bg-white transition-colors whitespace-nowrap';
                 }
             }
             if (nextdnsSubView === 'parental') {
@@ -6679,34 +6686,78 @@ X-Api-Key: ${k}
             onNextdnsTargetProfileChange();
         }
 
+        let nextdnsProfileScope = 'customers';
+        let nextdnsProfileCatalog = { cfg: {}, customerProfiles: [], allProfiles: [] };
+
+        function updateNextdnsScopeTabButtons() {
+            const btnCust = el('btnNdnsScopeCustomers');
+            const btnAll = el('btnNdnsScopeAll');
+            if (btnCust && btnAll) {
+                if (nextdnsProfileScope === 'customers') {
+                    btnCust.className = 'px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs transition-colors whitespace-nowrap';
+                    btnAll.className = 'px-2.5 py-1.5 text-[11px] font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap';
+                } else {
+                    btnAll.className = 'px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs transition-colors whitespace-nowrap';
+                    btnCust.className = 'px-2.5 py-1.5 text-[11px] font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap';
+                }
+            }
+        }
+
+        function switchNextdnsProfileScope(scope) {
+            nextdnsProfileScope = scope === 'all' ? 'all' : 'customers';
+            updateNextdnsScopeTabButtons();
+            const sel = el('nextdnsTargetProfileSelect');
+            const beforeVal = sel ? sel.value : '';
+            syncNextdnsTargetProfileSelect(
+                nextdnsProfileCatalog.cfg,
+                nextdnsProfileCatalog.customerProfiles,
+                nextdnsProfileCatalog.allProfiles
+            );
+            const afterVal = sel ? sel.value : '';
+            if (afterVal !== beforeVal) {
+                onNextdnsTargetProfileChange();
+            }
+        }
+
         function syncNextdnsTargetProfileSelect(cfg, customerProfiles, allProfiles) {
+            nextdnsProfileCatalog = {
+                cfg: cfg || {},
+                customerProfiles: Array.isArray(customerProfiles) ? customerProfiles : [],
+                allProfiles: Array.isArray(allProfiles) ? allProfiles : []
+            };
+            if (el('ndnsCountCustomers')) el('ndnsCountCustomers').textContent = String(nextdnsProfileCatalog.customerProfiles.length);
+            if (el('ndnsCountAll')) el('ndnsCountAll').textContent = String(nextdnsProfileCatalog.allProfiles.length);
+            updateNextdnsScopeTabButtons();
+
             const sel = el('nextdnsTargetProfileSelect');
             if (!sel) return;
             const prevVal = sel.value;
             const mainId = cfg && cfg.profileId ? String(cfg.profileId) : '';
             const mainName = cfg && cfg.profileName ? String(cfg.profileName) : '';
-            const mainLabel = mainName && mainName !== mainId
-                ? `Profil Utama: ${mainName} (${mainId})`
-                : `Profil Utama Router${mainId ? ` (${mainId})` : ''}`;
-            let optsHtml = `<option value="">${escapeHtml(mainLabel)}</option>`;
+            let optsHtml = '';
 
-            if (Array.isArray(allProfiles) && allProfiles.length > 0) {
-                const otherProfiles = allProfiles.filter(p => p && p.id && p.id !== mainId);
-                if (otherProfiles.length > 0) {
-                    optsHtml += `<optgroup label="Semua Profil NextDNS (${otherProfiles.length})">`;
-                    optsHtml += otherProfiles.map(p =>
-                        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name || p.id)} (${escapeHtml(p.id)})</option>`
-                    ).join('');
-                    optsHtml += `</optgroup>`;
+            if (nextdnsProfileScope === 'all') {
+                if (nextdnsProfileCatalog.allProfiles.length > 0) {
+                    optsHtml = nextdnsProfileCatalog.allProfiles.map(p => {
+                        const isMain = mainId && p.id === mainId;
+                        return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name || p.id)}${isMain ? ' · Utama' : ''} (${escapeHtml(p.id)})</option>`;
+                    }).join('');
+                } else {
+                    const fallbackLabel = mainName && mainName !== mainId
+                        ? `${mainName} · Utama (${mainId})`
+                        : `Profil Utama Router${mainId ? ` (${mainId})` : ''}`;
+                    optsHtml = `<option value="">${escapeHtml(fallbackLabel)}</option>`;
                 }
-            }
-
-            if (Array.isArray(customerProfiles) && customerProfiles.length > 0) {
-                optsHtml += `<optgroup label="Profil Terpasang ke Pelanggan (${customerProfiles.length})">`;
-                optsHtml += customerProfiles.map(cp =>
-                    `<option value="${escapeHtml(cp.profileId)}">${escapeHtml(cp.username)} · ${escapeHtml(cp.profileName || cp.profileId)} (${escapeHtml(cp.profileId)})</option>`
-                ).join('');
-                optsHtml += `</optgroup>`;
+            } else {
+                const mainLabel = mainName && mainName !== mainId
+                    ? `Profil Utama: ${mainName} (${mainId})`
+                    : `Profil Utama Router${mainId ? ` (${mainId})` : ''}`;
+                optsHtml = `<option value="">${escapeHtml(mainLabel)}</option>`;
+                if (nextdnsProfileCatalog.customerProfiles.length > 0) {
+                    optsHtml += nextdnsProfileCatalog.customerProfiles.map(cp =>
+                        `<option value="${escapeHtml(cp.profileId)}">${escapeHtml(cp.username)} · ${escapeHtml(cp.profileName || cp.profileId)} (${escapeHtml(cp.profileId)})</option>`
+                    ).join('');
+                }
             }
 
             sel.innerHTML = optsHtml;

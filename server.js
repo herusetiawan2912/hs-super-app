@@ -3717,31 +3717,18 @@ async function fetchAllNextdnsProfiles(apiKey, useCache = false) {
         return nextdnsProfilesCache.profiles;
     }
 
+    const result = await nextdnsApiRequest(cleanKey, '/profiles', 8000);
+    const items = Array.isArray(result && result.data) ? result.data : [];
     const collected = [];
     const seenIds = new Set();
-    let cursor = '';
-    const seenCursors = new Set();
-
-    for (let page = 0; page < 20; page++) {
-        const qs = new URLSearchParams({ limit: '100' });
-        if (cursor) qs.set('cursor', cursor);
-        const result = await nextdnsApiRequest(cleanKey, `/profiles?${qs.toString()}`, 8000);
-        const items = Array.isArray(result && result.data) ? result.data : [];
-        for (const p of items) {
-            const id = String((p && p.id) || '').trim();
-            if (!id || seenIds.has(id)) continue;
-            seenIds.add(id);
-            collected.push({
-                id,
-                name: String((p && p.name) || id || 'Profil')
-            });
-        }
-        const nextCur = result && result.meta && result.meta.pagination && result.meta.pagination.cursor
-            ? String(result.meta.pagination.cursor).trim()
-            : '';
-        if (!nextCur || seenCursors.has(nextCur) || items.length === 0) break;
-        seenCursors.add(nextCur);
-        cursor = nextCur;
+    for (const p of items) {
+        const id = String((p && p.id) || '').trim();
+        if (!id || seenIds.has(id)) continue;
+        seenIds.add(id);
+        collected.push({
+            id,
+            name: String((p && p.name) || id || 'Profil')
+        });
     }
 
     nextdnsProfilesCache = { apiKeyHash: keyHash, fetchedAt: Date.now(), profiles: collected };
