@@ -48,6 +48,7 @@ const SSH_PROFILES_FILE = path.join(DATA_DIR, 'ssh_profiles.json');
 const PASSKEYS_FILE = path.join(DATA_DIR, 'passkeys.json');
 const MIKROTIK_CONFIG_FILE = path.join(DATA_DIR, 'mikrotik_config.json');
 const NEXTDNS_CONFIG_FILE = path.join(DATA_DIR, 'nextdns_config.json');
+const PARENTAL_FILE = path.join(DATA_DIR, 'nextdns_parental.json');
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
@@ -165,6 +166,201 @@ if (!nextdnsConfig.customerApiKey || String(nextdnsConfig.customerApiKey).trim()
     nextdnsConfig.customerApiKey = 'hs_ndns_' + crypto.randomBytes(16).toString('hex');
     try { saveNextdnsConfig(); } catch (e) {}
 }
+
+const DEFAULT_PARENTAL_APPS = [
+    {
+        id: 'whatsapp',
+        name: 'WhatsApp',
+        category: 'Sosial & Chat',
+        nativeServiceId: 'whatsapp',
+        domains: [
+            'whatsapp.com',
+            'whatsapp.net',
+            'wa.me',
+            'whatsapp.biz',
+            'whatsappbrand.com',
+            'g.whatsapp.net',
+            'web.whatsapp.com',
+            'media.fna.whatsapp.net'
+        ]
+    },
+    {
+        id: 'tiktok',
+        name: 'TikTok',
+        category: 'Video & Hiburan',
+        nativeServiceId: 'tiktok',
+        domains: [
+            'tiktok.com',
+            'tiktokv.com',
+            'tiktokcdn.com',
+            'tiktokcdn-us.com',
+            'ttwstatic.com',
+            'byteoversea.com',
+            'ibytedtos.com',
+            'musical.ly',
+            'snssdk.com',
+            'vt.tiktok.com',
+            'vm.tiktok.com'
+        ]
+    },
+    {
+        id: 'instagram',
+        name: 'Instagram',
+        category: 'Sosial Media',
+        nativeServiceId: 'instagram',
+        domains: [
+            'instagram.com',
+            'cdninstagram.com',
+            'ig.me',
+            'igcdn.com',
+            'i.instagram.com',
+            'graph.instagram.com',
+            'scontent.cdninstagram.com'
+        ]
+    },
+    {
+        id: 'youtube',
+        name: 'YouTube',
+        category: 'Video & Hiburan',
+        nativeServiceId: 'youtube',
+        domains: [
+            'youtube.com',
+            'youtu.be',
+            'googlevideo.com',
+            'ytimg.com',
+            'yt3.ggpht.com',
+            'youtubei.googleapis.com',
+            'youtube-nocookie.com',
+            'm.youtube.com',
+            'studio.youtube.com',
+            'music.youtube.com'
+        ]
+    },
+    {
+        id: 'shopee',
+        name: 'Shopee',
+        category: 'E-Commerce',
+        nativeServiceId: '',
+        domains: [
+            'shopee.co.id',
+            'shopee.com',
+            'shopeemobile.com',
+            'susercontent.com',
+            'shopee.io',
+            'cf.shopee.co.id',
+            'mall.shopee.co.id'
+        ]
+    },
+    {
+        id: 'blu_bca',
+        name: 'blu BCA',
+        category: 'Perbankan Digital',
+        nativeServiceId: '',
+        domains: [
+            'blubybcadigital.id',
+            'bcadigital.co.id',
+            'api.bcadigital.co.id',
+            'myblu.bcadigital.co.id',
+            'cdn.blubybcadigital.id'
+        ]
+    },
+    {
+        id: 'bca_mobile',
+        name: 'BCA mobile',
+        category: 'Perbankan',
+        nativeServiceId: '',
+        domains: [
+            'bca.co.id',
+            'klikbca.com',
+            'm.klikbca.com',
+            'ibank.klikbca.com',
+            'mobile.bca.co.id',
+            'bcamobile.bca.co.id',
+            'api.bca.co.id'
+        ]
+    },
+    {
+        id: 'my_bca',
+        name: 'myBCA',
+        category: 'Perbankan',
+        nativeServiceId: '',
+        domains: [
+            'mybca.bca.co.id',
+            'bca.co.id',
+            'webapi.mybca.bca.co.id',
+            'auth.bca.co.id'
+        ]
+    },
+    {
+        id: 'livin_mandiri',
+        name: "Livin' Mandiri",
+        category: 'Perbankan',
+        nativeServiceId: '',
+        domains: [
+            'bankmandiri.co.id',
+            'livinbymandiri.id',
+            'livin.bankmandiri.co.id',
+            'api.bankmandiri.co.id',
+            'bmri.co.id',
+            'kopra.bankmandiri.co.id'
+        ]
+    },
+    {
+        id: 'seabank',
+        name: 'SeaBank',
+        category: 'Perbankan Digital',
+        nativeServiceId: '',
+        domains: [
+            'seabank.co.id',
+            'seabank.com',
+            'api.seabank.co.id',
+            'cdn.seabank.co.id',
+            'banking.seabank.co.id',
+            'seamoney.com'
+        ]
+    }
+];
+
+const STRICT_DOMAIN_REGEX = /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+let parentalConfig = {
+    apps: [],
+    profiles: {}
+};
+
+const saveParentalConfig = () => {
+    fs.writeFileSync(PARENTAL_FILE, JSON.stringify(parentalConfig, null, 2));
+    writeBackupFileSync(PARENTAL_FILE, parentalConfig);
+};
+
+(() => {
+    const loadedParental = loadJSONFileSync(PARENTAL_FILE, null);
+    let dirty = !fs.existsSync(PARENTAL_FILE);
+    if (loadedParental && typeof loadedParental === 'object') {
+        parentalConfig = {
+            apps: Array.isArray(loadedParental.apps) ? loadedParental.apps : [],
+            profiles: loadedParental.profiles && typeof loadedParental.profiles === 'object' ? loadedParental.profiles : {}
+        };
+    } else {
+        dirty = true;
+    }
+    const existingIds = new Set(parentalConfig.apps.map(a => a && a.id).filter(Boolean));
+    for (const defApp of DEFAULT_PARENTAL_APPS) {
+        if (!existingIds.has(defApp.id)) {
+            parentalConfig.apps.push({
+                id: defApp.id,
+                name: defApp.name,
+                category: defApp.category,
+                nativeServiceId: defApp.nativeServiceId,
+                domains: [...defApp.domains]
+            });
+            dirty = true;
+        }
+    }
+    if (dirty) {
+        try { saveParentalConfig(); } catch (e) {}
+    }
+})();
 
 // Auto-recover accounts from local server backup if accounts.json was reset to trial-only during git pull / LFS pointer
 try {
@@ -3003,11 +3199,23 @@ function buildCustomerNextdnsGuidePayload(username, custObj) {
     }
     const doh = `https://dns.nextdns.io/${pid}`;
     const dot = `${pid}.dns.nextdns.io`;
+    const pState = (parentalConfig && parentalConfig.profiles && parentalConfig.profiles[pid]) ? parentalConfig.profiles[pid] : null;
+    const blockedIds = Array.isArray(pState && pState.blockedApps) ? pState.blockedApps : [];
+    const blockedAppsSummary = blockedIds
+        .map(id => parentalConfig.apps.find(a => a.id === id))
+        .filter(Boolean)
+        .map(a => ({ id: a.id, name: a.name, category: a.category }));
+
     return {
         configured: true,
         username,
         profileId: pid,
         profileName: pName,
+        parentalControl: {
+            blockedApps: blockedAppsSummary,
+            customBlockedCount: Array.isArray(pState && pState.customBlockedDomains) ? pState.customBlockedDomains.length : 0,
+            lastSyncedAt: (pState && pState.lastSyncedAt) || null
+        },
         endpoints: {
             doh,
             dot,
@@ -3160,29 +3368,45 @@ async function verifyCustomerNextdnsStatus(username, custObj, clientTestResult =
     };
 }
 
-function nextdnsApiRequest(apiKey, apiPath, timeoutMs = 6000) {
+function nextdnsApiRequest(apiKey, apiPath, optionsOrTimeout = 6000) {
     return new Promise((resolve, reject) => {
         if (!apiKey) return reject(new Error('API Key NextDNS belum diisi.'));
+        const opts = (typeof optionsOrTimeout === 'object' && optionsOrTimeout !== null)
+            ? optionsOrTimeout
+            : { method: 'GET', body: null, timeoutMs: Number(optionsOrTimeout) || 6000 };
+        const method = String(opts.method || 'GET').toUpperCase();
+        const timeoutMs = Number(opts.timeoutMs) || 8000;
+        const payload = opts.body !== undefined && opts.body !== null ? JSON.stringify(opts.body) : null;
+        const headers = {
+            'X-Api-Key': apiKey,
+            'Accept': 'application/json'
+        };
+        if (payload !== null) {
+            headers['Content-Type'] = 'application/json';
+            headers['Content-Length'] = Buffer.byteLength(payload, 'utf8');
+        }
+
         const req = https.request({
             hostname: 'api.nextdns.io',
             port: 443,
             path: apiPath,
-            method: 'GET',
+            method,
             timeout: timeoutMs,
-            headers: {
-                'X-Api-Key': apiKey,
-                'Accept': 'application/json'
-            }
+            headers
         }, (resp) => {
             const chunks = [];
             resp.on('data', c => chunks.push(c));
             resp.on('end', () => {
                 const raw = Buffer.concat(chunks).toString('utf8');
                 if (resp.statusCode === 401 || resp.statusCode === 403) {
-                    return reject(new Error('API Key NextDNS tidak valid atau tidak memiliki izin.'));
+                    const err = new Error('API Key NextDNS tidak valid atau tidak memiliki izin.');
+                    err.statusCode = resp.statusCode;
+                    return reject(err);
                 }
                 if (resp.statusCode === 404) {
-                    return reject(new Error('Profile ID NextDNS tidak ditemukan.'));
+                    const err = new Error('Resource atau Profile ID NextDNS tidak ditemukan.');
+                    err.statusCode = 404;
+                    return reject(err);
                 }
                 if (resp.statusCode >= 400) {
                     let msg = `NextDNS API error (HTTP ${resp.statusCode})`;
@@ -3192,10 +3416,15 @@ function nextdnsApiRequest(apiKey, apiPath, timeoutMs = 6000) {
                             msg = parsed.errors[0].detail;
                         }
                     } catch (e) {}
-                    return reject(new Error(msg));
+                    const err = new Error(msg);
+                    err.statusCode = resp.statusCode;
+                    return reject(err);
+                }
+                if (resp.statusCode === 204 || !raw.trim()) {
+                    return resolve({});
                 }
                 try {
-                    resolve(raw ? JSON.parse(raw) : {});
+                    resolve(JSON.parse(raw));
                 } catch (e) {
                     reject(new Error('Respon NextDNS bukan JSON valid.'));
                 }
@@ -3207,8 +3436,256 @@ function nextdnsApiRequest(apiKey, apiPath, timeoutMs = 6000) {
             reject(new Error(`Koneksi ke api.nextdns.io timeout (${timeoutMs}ms).`));
         });
         req.on('error', (err) => reject(new Error(`Gagal menghubungi api.nextdns.io (${err.code || err.message}).`)));
+        if (payload !== null) req.write(payload);
         req.end();
     });
+}
+
+function parseAndValidateDomains(rawInput) {
+    const items = Array.isArray(rawInput)
+        ? rawInput
+        : String(rawInput || '').split(/[\s,;]+/);
+    const valid = [];
+    const invalid = [];
+    const seen = new Set();
+    for (const raw of items) {
+        const cleaned = String(raw || '').trim().toLowerCase().replace(/\.+$/, '');
+        if (!cleaned) continue;
+        if (!STRICT_DOMAIN_REGEX.test(cleaned)) {
+            invalid.push(String(raw || '').trim());
+            continue;
+        }
+        if (!seen.has(cleaned)) {
+            seen.add(cleaned);
+            valid.push(cleaned);
+        }
+    }
+    return { valid, invalid };
+}
+
+function getOrCreateParentalProfileState(profileId) {
+    if (!parentalConfig.profiles || typeof parentalConfig.profiles !== 'object') {
+        parentalConfig.profiles = {};
+    }
+    if (!parentalConfig.profiles[profileId]) {
+        parentalConfig.profiles[profileId] = {
+            blockedApps: [],
+            customBlockedDomains: [],
+            managedDomains: [],
+            lastSyncedAt: null,
+            lastSyncStatus: 'idle',
+            lastSyncMessage: 'Belum disinkronkan ke NextDNS',
+            lastSyncStats: { added: 0, removed: 0, errors: 0, totalActiveDomains: 0 }
+        };
+    }
+    const st = parentalConfig.profiles[profileId];
+    if (!Array.isArray(st.blockedApps)) st.blockedApps = [];
+    if (!Array.isArray(st.customBlockedDomains)) st.customBlockedDomains = [];
+    if (!Array.isArray(st.managedDomains)) st.managedDomains = [];
+    return st;
+}
+
+function computeDesiredDomainsForProfile(profileState) {
+    const blockedSet = new Set(profileState.blockedApps || []);
+    const desired = new Set();
+    for (const appItem of parentalConfig.apps) {
+        if (blockedSet.has(appItem.id) && Array.isArray(appItem.domains)) {
+            for (const d of appItem.domains) {
+                const dom = String(d || '').trim().toLowerCase();
+                if (dom) desired.add(dom);
+            }
+        }
+    }
+    for (const cd of (profileState.customBlockedDomains || [])) {
+        const dom = String(cd || '').trim().toLowerCase();
+        if (dom) desired.add(dom);
+    }
+    return Array.from(desired);
+}
+
+async function runWithConcurrency(tasks, concurrency = 4) {
+    const results = [];
+    let index = 0;
+    const workers = Array.from({ length: Math.min(concurrency, Math.max(1, tasks.length)) }, async () => {
+        while (index < tasks.length) {
+            const current = index++;
+            results[current] = await tasks[current]();
+        }
+    });
+    await Promise.all(workers);
+    return results;
+}
+
+async function syncParentalControlToNextdns(profileId) {
+    const targetPid = String(profileId || nextdnsConfig.profileId || '').trim();
+    if (!targetPid || !isValidNextdnsProfileId(targetPid)) {
+        throw new Error('Profile ID NextDNS belum valid atau belum dikonfigurasi.');
+    }
+    if (!nextdnsConfig.apiKey) {
+        throw new Error('API Key NextDNS belum diisi di Pengaturan NextDNS.');
+    }
+
+    const pState = getOrCreateParentalProfileState(targetPid);
+    const desiredList = computeDesiredDomainsForProfile(pState);
+    const desiredSet = new Set(desiredList);
+    const prevManagedSet = new Set(pState.managedDomains || []);
+    const pidEnc = encodeURIComponent(targetPid);
+
+    let remoteDenylistMap = new Map();
+    let denylistFetchOk = false;
+    try {
+        const remoteRes = await nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/denylist`, 9000);
+        if (remoteRes && Array.isArray(remoteRes.data)) {
+            denylistFetchOk = true;
+            for (const entry of remoteRes.data) {
+                if (entry && entry.id) {
+                    remoteDenylistMap.set(String(entry.id).toLowerCase(), Boolean(entry.active));
+                }
+            }
+        }
+    } catch (err) {
+        throw new Error(`Gagal membaca denylist NextDNS: ${err.message}`);
+    }
+
+    const toRemove = [];
+    for (const prevDom of prevManagedSet) {
+        if (!desiredSet.has(prevDom)) {
+            if (!denylistFetchOk || remoteDenylistMap.has(prevDom)) {
+                toRemove.push(prevDom);
+            }
+        }
+    }
+
+    const toEnsure = [];
+    for (const dom of desiredList) {
+        const currentRemote = remoteDenylistMap.get(dom);
+        if (currentRemote === true) continue;
+        toEnsure.push({ domain: dom, existsDisabled: currentRemote === false });
+    }
+
+    let addedCount = 0;
+    let removedCount = 0;
+    let errorCount = 0;
+    const errorDetails = [];
+
+    await runWithConcurrency(
+        toEnsure.map(item => async () => {
+            try {
+                if (item.existsDisabled) {
+                    await nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/denylist/${encodeURIComponent(item.domain)}`, {
+                        method: 'PATCH',
+                        body: { active: true },
+                        timeoutMs: 8000
+                    });
+                } else {
+                    await nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/denylist`, {
+                        method: 'POST',
+                        body: { id: item.domain, active: true },
+                        timeoutMs: 8000
+                    });
+                }
+                addedCount++;
+            } catch (err) {
+                if (err.statusCode === 409) {
+                    try {
+                        await nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/denylist/${encodeURIComponent(item.domain)}`, {
+                            method: 'PATCH',
+                            body: { active: true },
+                            timeoutMs: 8000
+                        });
+                        addedCount++;
+                        return;
+                    } catch (e2) {}
+                }
+                errorCount++;
+                errorDetails.push(`${item.domain}: ${err.message}`);
+            }
+        }),
+        4
+    );
+
+    await runWithConcurrency(
+        toRemove.map(dom => async () => {
+            try {
+                await nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/denylist/${encodeURIComponent(dom)}`, {
+                    method: 'DELETE',
+                    timeoutMs: 8000
+                });
+                removedCount++;
+            } catch (err) {
+                if (err.statusCode === 404) {
+                    removedCount++;
+                } else {
+                    errorCount++;
+                    errorDetails.push(`hapus ${dom}: ${err.message}`);
+                }
+            }
+        }),
+        4
+    );
+
+    // Best-effort sync for NextDNS native Parental Control services (whatsapp, tiktok, instagram, youtube)
+    try {
+        const svcApps = parentalConfig.apps.filter(a => a.nativeServiceId);
+        const blockedSet = new Set(pState.blockedApps || []);
+        const remoteSvcRes = await nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/parentalControl/services`, 7000).catch(() => null);
+        const remoteSvcMap = new Map();
+        if (remoteSvcRes && Array.isArray(remoteSvcRes.data)) {
+            for (const s of remoteSvcRes.data) {
+                if (s && s.id) remoteSvcMap.set(String(s.id).toLowerCase(), Boolean(s.active));
+            }
+        }
+        for (const appItem of svcApps) {
+            const svcId = String(appItem.nativeServiceId).toLowerCase();
+            const shouldBlock = blockedSet.has(appItem.id);
+            const remoteActive = remoteSvcMap.get(svcId);
+            if (shouldBlock && remoteActive !== true) {
+                if (remoteActive === false) {
+                    await nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/parentalControl/services/${encodeURIComponent(svcId)}`, {
+                        method: 'PATCH',
+                        body: { active: true },
+                        timeoutMs: 7000
+                    }).catch(() => {});
+                } else {
+                    await nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/parentalControl/services`, {
+                        method: 'POST',
+                        body: { id: svcId, active: true },
+                        timeoutMs: 7000
+                    }).catch(() => {});
+                }
+            } else if (!shouldBlock && remoteSvcMap.has(svcId) && remoteActive === true) {
+                await nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/parentalControl/services/${encodeURIComponent(svcId)}`, {
+                    method: 'DELETE',
+                    timeoutMs: 7000
+                }).catch(async () => {
+                    await nextdnsApiRequest(nextdnsConfig.apiKey, `/profiles/${pidEnc}/parentalControl/services/${encodeURIComponent(svcId)}`, {
+                        method: 'PATCH',
+                        body: { active: false },
+                        timeoutMs: 7000
+                    }).catch(() => {});
+                });
+            }
+        }
+    } catch (e) {}
+
+    pState.managedDomains = desiredList;
+    pState.lastSyncedAt = new Date().toISOString();
+    pState.lastSyncStatus = errorCount > 0 ? 'partial' : 'ok';
+    pState.lastSyncMessage = errorCount > 0
+        ? `Tersinkronisasi dengan ${errorCount} catatan (${errorDetails.slice(0, 2).join('; ')})`
+        : `Tersinkronisasi otomatis ke NextDNS (${desiredList.length} domain aktif)`;
+    pState.lastSyncStats = {
+        added: addedCount,
+        removed: removedCount,
+        errors: errorCount,
+        totalActiveDomains: desiredList.length
+    };
+    saveParentalConfig();
+    return {
+        profileId: targetPid,
+        state: pState,
+        syncStats: pState.lastSyncStats
+    };
 }
 
 app.post('/api/admin/nextdns/config/get', (req, res) => {
@@ -3519,6 +3996,231 @@ app.get('/api/integration/nextdns/profiles', async (req, res) => {
         return res.json({ success: true, profiles, assignedCustomers: getAssignedCustomerNextdnsList() });
     } catch (err) {
         return res.status(502).json({ success: false, message: err.message || 'Gagal membaca daftar profil NextDNS.' });
+    }
+});
+
+// ================= NEXTDNS PARENTAL CONTROL (DEBIAN PERSISTED + AUTO SYNC) =================
+app.post('/api/admin/nextdns/parental/get', (req, res) => {
+    const session = accounts.tokens[req.body.token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+
+    const reqPid = String((req.body && req.body.profileId) || '').trim();
+    const targetPid = (reqPid && isValidNextdnsProfileId(reqPid)) ? reqPid : String(nextdnsConfig.profileId || '').trim();
+    const pState = targetPid ? getOrCreateParentalProfileState(targetPid) : {
+        blockedApps: [],
+        customBlockedDomains: [],
+        managedDomains: [],
+        lastSyncedAt: null,
+        lastSyncStatus: 'idle',
+        lastSyncMessage: 'Pilih atau hubungkan Profile ID NextDNS terlebih dahulu.',
+        lastSyncStats: { added: 0, removed: 0, errors: 0, totalActiveDomains: 0 }
+    };
+
+    return res.json({
+        success: true,
+        profileId: targetPid,
+        hasNextdnsCredentials: Boolean(nextdnsConfig.apiKey && targetPid),
+        storagePath: 'data/nextdns_parental.json',
+        apps: parentalConfig.apps,
+        blockedApps: pState.blockedApps,
+        customBlockedDomains: pState.customBlockedDomains,
+        desiredDomainsCount: targetPid ? computeDesiredDomainsForProfile(pState).length : 0,
+        syncInfo: {
+            lastSyncedAt: pState.lastSyncedAt,
+            lastSyncStatus: pState.lastSyncStatus,
+            lastSyncMessage: pState.lastSyncMessage,
+            lastSyncStats: pState.lastSyncStats
+        }
+    });
+});
+
+app.post('/api/admin/nextdns/parental/toggle-app', async (req, res) => {
+    const { token, profileId, appId, blocked } = req.body || {};
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+
+    const cleanAppId = String(appId || '').trim();
+    const appDef = parentalConfig.apps.find(a => a.id === cleanAppId);
+    if (!appDef) return res.status(400).json({ success: false, message: 'Aplikasi tidak ditemukan dalam daftar Debian.' });
+
+    const reqPid = String(profileId || '').trim();
+    const targetPid = (reqPid && isValidNextdnsProfileId(reqPid)) ? reqPid : String(nextdnsConfig.profileId || '').trim();
+    if (!targetPid || !isValidNextdnsProfileId(targetPid)) {
+        return res.status(400).json({ success: false, message: 'Profile ID NextDNS belum valid atau belum dihubungkan.' });
+    }
+
+    const pState = getOrCreateParentalProfileState(targetPid);
+    const shouldBlock = Boolean(blocked);
+    const set = new Set(pState.blockedApps);
+    if (shouldBlock) set.add(cleanAppId);
+    else set.delete(cleanAppId);
+    pState.blockedApps = Array.from(set);
+    saveParentalConfig();
+
+    if (!nextdnsConfig.apiKey) {
+        return res.status(400).json({
+            success: false,
+            savedLocally: true,
+            message: `${appDef.name} disimpan ke Debian, tetapi API Key NextDNS belum diisi untuk sinkronisasi otomatis.`,
+            blockedApps: pState.blockedApps
+        });
+    }
+
+    try {
+        const syncRes = await syncParentalControlToNextdns(targetPid);
+        writeSystemLog('NEXTDNS-PARENTAL', shouldBlock ? 'BLOCK-APP' : 'ALLOW-APP', {
+            operator: session.username,
+            profileId: targetPid,
+            appId: cleanAppId,
+            appName: appDef.name,
+            stats: syncRes.syncStats
+        });
+        return res.json({
+            success: true,
+            message: shouldBlock
+                ? `${appDef.name} diblokir & otomatis disinkronkan ke NextDNS (${appDef.domains.length} domain).`
+                : `${appDef.name} diizinkan kembali & otomatis dihapus dari blokir NextDNS.`,
+            profileId: targetPid,
+            blockedApps: pState.blockedApps,
+            customBlockedDomains: pState.customBlockedDomains,
+            desiredDomainsCount: computeDesiredDomainsForProfile(pState).length,
+            syncInfo: {
+                lastSyncedAt: pState.lastSyncedAt,
+                lastSyncStatus: pState.lastSyncStatus,
+                lastSyncMessage: pState.lastSyncMessage,
+                lastSyncStats: pState.lastSyncStats
+            }
+        });
+    } catch (err) {
+        return res.status(502).json({
+            success: false,
+            savedLocally: true,
+            message: `Tersimpan di Debian, namun gagal sinkron ke NextDNS: ${err.message}`,
+            blockedApps: pState.blockedApps
+        });
+    }
+});
+
+app.post('/api/admin/nextdns/parental/update-domains', async (req, res) => {
+    const { token, appId, domains, resetDefault, profileId } = req.body || {};
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+
+    const cleanAppId = String(appId || '').trim();
+    const appDef = parentalConfig.apps.find(a => a.id === cleanAppId);
+    if (!appDef) return res.status(400).json({ success: false, message: 'Aplikasi tidak ditemukan.' });
+
+    if (resetDefault) {
+        const defaultDef = DEFAULT_PARENTAL_APPS.find(a => a.id === cleanAppId);
+        if (defaultDef) appDef.domains = [...defaultDef.domains];
+    } else {
+        const { valid, invalid } = parseAndValidateDomains(domains);
+        if (invalid.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: `Format domain tidak valid: ${invalid.slice(0, 3).join(', ')} (masukkan nama domain saja, misal tiktok.com).`
+            });
+        }
+        if (valid.length === 0) {
+            return res.status(400).json({ success: false, message: 'Minimal harus ada 1 domain valid untuk aplikasi ini.' });
+        }
+        appDef.domains = valid;
+    }
+
+    saveParentalConfig();
+
+    const affectedProfiles = Object.entries(parentalConfig.profiles || {})
+        .filter(([, st]) => Array.isArray(st.blockedApps) && st.blockedApps.includes(cleanAppId))
+        .map(([pid]) => pid);
+    const reqPid = String(profileId || '').trim();
+    if (reqPid && isValidNextdnsProfileId(reqPid)) {
+        const reqState = getOrCreateParentalProfileState(reqPid);
+        if (reqState.blockedApps.includes(cleanAppId) && !affectedProfiles.includes(reqPid)) {
+            affectedProfiles.push(reqPid);
+        }
+    }
+
+    let resynced = 0;
+    const resyncErrors = [];
+    if (nextdnsConfig.apiKey && affectedProfiles.length > 0) {
+        for (const pid of affectedProfiles) {
+            try {
+                await syncParentalControlToNextdns(pid);
+                resynced++;
+            } catch (e) {
+                resyncErrors.push(`${pid}: ${e.message}`);
+            }
+        }
+    }
+
+    writeSystemLog('NEXTDNS-PARENTAL', 'UPDATE-APP-DOMAINS', {
+        operator: session.username,
+        appId: cleanAppId,
+        domainCount: appDef.domains.length,
+        resyncedProfiles: resynced
+    });
+
+    return res.json({
+        success: true,
+        message: resynced > 0
+            ? `${appDef.domains.length} domain ${appDef.name} disimpan di Debian & otomatis diperbarui di ${resynced} profil NextDNS.`
+            : `${appDef.domains.length} domain ${appDef.name} disimpan di Debian.`,
+        app: appDef,
+        resyncErrors
+    });
+});
+
+app.post('/api/admin/nextdns/parental/sync', async (req, res) => {
+    const { token, profileId, customBlockedDomains } = req.body || {};
+    const session = accounts.tokens[token];
+    if (!session || session.role !== 'admin') return res.status(403).json({ success: false, message: 'Akses ditolak!' });
+
+    const reqPid = String(profileId || '').trim();
+    const targetPid = (reqPid && isValidNextdnsProfileId(reqPid)) ? reqPid : String(nextdnsConfig.profileId || '').trim();
+    if (!targetPid || !isValidNextdnsProfileId(targetPid)) {
+        return res.status(400).json({ success: false, message: 'Profile ID NextDNS belum valid atau belum dikonfigurasi.' });
+    }
+
+    const pState = getOrCreateParentalProfileState(targetPid);
+    if (customBlockedDomains !== undefined) {
+        const { valid, invalid } = parseAndValidateDomains(customBlockedDomains);
+        if (invalid.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: `Domain tambahan tidak valid: ${invalid.slice(0, 3).join(', ')}`
+            });
+        }
+        pState.customBlockedDomains = valid;
+        saveParentalConfig();
+    }
+
+    if (!nextdnsConfig.apiKey) {
+        return res.status(400).json({ success: false, message: 'API Key NextDNS belum diisi di Pengaturan NextDNS.' });
+    }
+
+    try {
+        const syncRes = await syncParentalControlToNextdns(targetPid);
+        writeSystemLog('NEXTDNS-PARENTAL', 'SYNC-PROFILE', {
+            operator: session.username,
+            profileId: targetPid,
+            stats: syncRes.syncStats
+        });
+        return res.json({
+            success: true,
+            message: syncRes.state.lastSyncMessage,
+            profileId: targetPid,
+            blockedApps: pState.blockedApps,
+            customBlockedDomains: pState.customBlockedDomains,
+            desiredDomainsCount: computeDesiredDomainsForProfile(pState).length,
+            syncInfo: {
+                lastSyncedAt: pState.lastSyncedAt,
+                lastSyncStatus: pState.lastSyncStatus,
+                lastSyncMessage: pState.lastSyncMessage,
+                lastSyncStats: pState.lastSyncStats
+            }
+        });
+    } catch (err) {
+        return res.status(502).json({ success: false, message: err.message || 'Gagal sinkronisasi ke NextDNS.' });
     }
 });
 

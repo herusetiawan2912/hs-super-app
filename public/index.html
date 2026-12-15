@@ -790,6 +790,62 @@
 POST /api/integration/customer-nextdns/verify
 GET  /api/integration/nextdns/profiles
 Header: X-Api-Key: &lt;API_KEY&gt;</pre>
+
+                    <div class="pt-2 border-t border-slate-900/10 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-wand-magic-sparkles text-indigo-600 dark:text-indigo-400"></i>
+                                <span>Perintah / Prompt Siap Pakai untuk Website Customer</span>
+                            </span>
+                            <button type="button" onclick="copyTextValue(el('nextdnsCustomerPromptSnippet')?.value, 'Perintah integrasi website customer disalin!')" class="px-2.5 py-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-500/12 border border-indigo-500/25 rounded-lg hover:bg-indigo-600 hover:text-white transition-colors whitespace-nowrap">
+                                <i class="fa-regular fa-copy mr-1"></i>Salin Perintah Website
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">
+                            Salin teks di bawah lalu tempelkan sebagai perintah di project website khusus customer Anda agar otomatis terhubung dengan server ini.
+                        </p>
+                        <textarea id="nextdnsCustomerPromptSnippet" readonly rows="8" class="w-full rounded-xl bg-slate-950 text-emerald-300 font-mono text-[10px] p-3 leading-relaxed outline-none resize-y select-all"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDITOR DOMAIN PARENTAL CONTROL (DEBIAN) -->
+    <div id="parentalDomainModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden" onclick="hideEl('parentalDomainModal')">
+        <div class="liquid-glass-strong w-full max-w-lg rounded-[26px] overflow-hidden flex flex-col max-h-[90vh]" onclick="event.stopPropagation()">
+            <div class="px-6 py-4 border-b border-slate-900/10 flex justify-between items-center">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/12 border border-rose-500/25 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-shield-halved text-sm"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="parentalModalTitle" class="font-bold text-sm text-slate-900 truncate">Daftar Domain Aplikasi</h3>
+                        <p class="text-[11px] font-mono text-slate-500 truncate">Disimpan di Debian: data/nextdns_parental.json</p>
+                    </div>
+                </div>
+                <button type="button" onclick="hideEl('parentalDomainModal')" class="w-8 h-8 rounded-xl text-slate-500 hover:bg-white/70 flex items-center justify-center shrink-0"><i class="fa-solid fa-xmark text-sm"></i></button>
+            </div>
+            <div class="p-6 space-y-3.5 overflow-y-auto">
+                <input type="hidden" id="parentalModalAppId" value="">
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Masukkan daftar domain (satu domain per baris atau pisahkan dengan koma). Perubahan disimpan ke server Debian dan otomatis disinkronkan ke profil NextDNS yang sedang memblokir aplikasi ini.
+                </p>
+                <div id="parentalModalErrorBox" class="hidden rounded-xl bg-red-500/12 border border-red-500/25 px-3.5 py-2.5 text-xs text-red-700 dark:text-red-400 font-medium"></div>
+                <div>
+                    <label for="parentalModalDomainsTextarea" class="block text-[11px] font-semibold text-slate-700 mb-1.5">Daftar Domain</label>
+                    <textarea id="parentalModalDomainsTextarea" rows="8" placeholder="tiktok.com&#10;tiktokv.com&#10;tiktokcdn.com" class="liquid-input w-full rounded-xl p-3 font-mono text-xs text-slate-900 outline-none resize-y leading-relaxed"></textarea>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-900/10">
+                    <button type="button" id="btnParentalResetDomains" onclick="saveParentalAppDomains(true)" class="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white/80 border border-slate-900/12 rounded-xl hover:bg-white transition-colors whitespace-nowrap">
+                        <i class="fa-solid fa-rotate-left mr-1"></i>Reset Default
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="hideEl('parentalDomainModal')" class="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-900/5 rounded-xl transition-colors">Batal</button>
+                        <button type="button" id="btnParentalSaveDomains" onclick="saveParentalAppDomains(false)" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
+                            <i class="fa-solid fa-floppy-disk mr-1.5"></i>Simpan &amp; Sinkronkan
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1162,6 +1218,13 @@ Header: X-Api-Key: &lt;API_KEY&gt;</pre>
                                     <code id="custNdnsDohValue" class="font-mono font-semibold text-xs text-slate-900 truncate">-</code>
                                     <button type="button" onclick="copyTextValue(el('custNdnsDohValue')?.textContent, 'URL DoH NextDNS disalin!')" class="px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-lg hover:bg-blue-600 hover:text-white transition-colors shrink-0">Salin</button>
                                 </div>
+                            </div>
+                        </div>
+
+                        <div id="custNdnsParentalNotice" class="hidden rounded-2xl bg-amber-500/10 border border-amber-500/25 px-4 py-3 text-xs text-slate-800 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <i class="fa-solid fa-ban text-amber-600 dark:text-amber-400 shrink-0"></i>
+                                <span id="custNdnsParentalText" class="leading-relaxed">-</span>
                             </div>
                         </div>
 
@@ -2114,97 +2177,153 @@ Header: X-Api-Key: &lt;API_KEY&gt;</pre>
 
                     <!-- Connected NextDNS Body -->
                     <div id="nextdnsLogsBody" class="hidden space-y-4">
-                        <!-- Summary Strip -->
-                        <div class="liquid-glass rounded-[22px] overflow-hidden">
-                            <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-900/8">
-                                <div class="p-4 sm:px-5">
-                                    <span class="text-xs text-slate-500 block mb-1">Total Query DNS</span>
-                                    <span id="nextdnsStatTotal" class="font-mono font-bold text-lg text-slate-900 tabular-nums">0</span>
-                                </div>
-                                <div class="p-4 sm:px-5">
-                                    <span class="text-xs text-slate-500 block mb-1">Diblokir (Blocked)</span>
-                                    <span id="nextdnsStatBlocked" class="font-mono font-bold text-lg text-red-700 tabular-nums">0</span>
-                                </div>
-                                <div class="p-4 sm:px-5">
-                                    <span class="text-xs text-slate-500 block mb-1">Diizinkan / Normal</span>
-                                    <span id="nextdnsStatAllowed" class="font-mono font-bold text-lg text-emerald-700 tabular-nums">0</span>
-                                </div>
+                        <!-- Profile Target + Sub-view Switcher -->
+                        <div class="liquid-glass rounded-[22px] p-3 sm:px-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" id="btnSubNdnsLogs" onclick="switchNextdnsSubView('logs')" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white transition-colors whitespace-nowrap">
+                                    <i class="fa-solid fa-list-ul mr-1.5"></i>Log Aktivitas DNS
+                                </button>
+                                <button type="button" id="btnSubNdnsParental" onclick="switchNextdnsSubView('parental')" class="px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-700 bg-white/75 border border-slate-900/10 hover:bg-white transition-colors whitespace-nowrap">
+                                    <i class="fa-solid fa-child-reaching mr-1.5 text-rose-600 dark:text-rose-400"></i>Kontrol Orang Tua &amp; Aplikasi
+                                </button>
                             </div>
-                        </div>
-
-                        <!-- Filter Toolbar -->
-                        <div class="liquid-glass rounded-[22px] p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
-                            <div class="lg:col-span-3">
-                                <label for="nextdnsTargetProfileSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Profil Target</label>
-                                <select id="nextdnsTargetProfileSelect" onchange="loadNextdnsLogs(true, false)" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                            <div class="flex items-center gap-2 min-w-0 md:min-w-[280px]">
+                                <label for="nextdnsTargetProfileSelect" class="text-[11px] font-semibold text-slate-600 whitespace-nowrap shrink-0">Profil Target:</label>
+                                <select id="nextdnsTargetProfileSelect" onchange="onNextdnsTargetProfileChange()" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
                                     <option value="">Profil Utama Router</option>
                                 </select>
                             </div>
-                            <div class="lg:col-span-3">
-                                <label for="nextdnsSearchInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Cari Domain / Situs</label>
-                                <input type="text" id="nextdnsSearchInput" onkeydown="if(event.key==='Enter'){ event.preventDefault(); loadNextdnsLogs(true, false); }" placeholder="cth: youtube.com, tiktok" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                        </div>
+
+                        <!-- SUB-VIEW 1: LOG AKTIVITAS DNS -->
+                        <div id="nextdnsSubViewLogs" class="space-y-4">
+                            <!-- Summary Strip -->
+                            <div class="liquid-glass rounded-[22px] overflow-hidden">
+                                <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-900/8">
+                                    <div class="p-4 sm:px-5">
+                                        <span class="text-xs text-slate-500 block mb-1">Total Query DNS</span>
+                                        <span id="nextdnsStatTotal" class="font-mono font-bold text-lg text-slate-900 tabular-nums">0</span>
+                                    </div>
+                                    <div class="p-4 sm:px-5">
+                                        <span class="text-xs text-slate-500 block mb-1">Diblokir (Blocked)</span>
+                                        <span id="nextdnsStatBlocked" class="font-mono font-bold text-lg text-red-700 dark:text-red-400 tabular-nums">0</span>
+                                    </div>
+                                    <div class="p-4 sm:px-5">
+                                        <span class="text-xs text-slate-500 block mb-1">Diizinkan / Normal</span>
+                                        <span id="nextdnsStatAllowed" class="font-mono font-bold text-lg text-emerald-700 dark:text-emerald-400 tabular-nums">0</span>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="lg:col-span-2">
-                                <label for="nextdnsStatusSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Status</label>
-                                <select id="nextdnsStatusSelect" onchange="loadNextdnsLogs(true, false)" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
-                                    <option value="">Semua Status</option>
-                                    <option value="blocked">Diblokir</option>
-                                    <option value="allowed">Diizinkan (Whitelist)</option>
-                                    <option value="default">Normal</option>
-                                    <option value="error">Error</option>
-                                </select>
+
+                            <!-- Filter Toolbar -->
+                            <div class="liquid-glass rounded-[22px] p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
+                                <div class="lg:col-span-4">
+                                    <label for="nextdnsSearchInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Cari Domain / Situs</label>
+                                    <input type="text" id="nextdnsSearchInput" onkeydown="if(event.key==='Enter'){ event.preventDefault(); loadNextdnsLogs(true, false); }" placeholder="cth: youtube.com, tiktok" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                                </div>
+                                <div class="lg:col-span-2">
+                                    <label for="nextdnsStatusSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Status</label>
+                                    <select id="nextdnsStatusSelect" onchange="loadNextdnsLogs(true, false)" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                                        <option value="">Semua Status</option>
+                                        <option value="blocked">Diblokir</option>
+                                        <option value="allowed">Diizinkan (Whitelist)</option>
+                                        <option value="default">Normal</option>
+                                        <option value="error">Error</option>
+                                    </select>
+                                </div>
+                                <div class="lg:col-span-3">
+                                    <label for="nextdnsFromSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Rentang Waktu</label>
+                                    <select id="nextdnsFromSelect" onchange="loadNextdnsLogs(true, false)" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                                        <option value="-1h">1 Jam Terakhir</option>
+                                        <option value="-6h" selected>6 Jam Terakhir</option>
+                                        <option value="-24h">24 Jam Terakhir</option>
+                                        <option value="-7d">7 Hari Terakhir</option>
+                                        <option value="-30d">30 Hari (1 Bulan)</option>
+                                        <option value="-2M">60 Hari (2 Bulan)</option>
+                                        <option value="-3M">90 Hari (3 Bulan)</option>
+                                    </select>
+                                </div>
+                                <div class="lg:col-span-3">
+                                    <label for="nextdnsDeviceSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Perangkat</label>
+                                    <select id="nextdnsDeviceSelect" onchange="loadNextdnsLogs(true, false)" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                                        <option value="">Semua Perangkat</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2 lg:col-span-12 flex items-center justify-end gap-2 pt-1">
+                                    <button type="button" onclick="resetNextdnsFilters()" class="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap" title="Reset Filter">
+                                        Reset Filter
+                                    </button>
+                                    <button type="button" onclick="loadNextdnsLogs(true, false)" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
+                                        <i class="fa-solid fa-filter mr-1"></i>Terapkan Filter
+                                    </button>
+                                </div>
                             </div>
-                            <div class="lg:col-span-2">
-                                <label for="nextdnsFromSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Rentang Waktu</label>
-                                <select id="nextdnsFromSelect" onchange="loadNextdnsLogs(true, false)" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
-                                    <option value="-1h">1 Jam Terakhir</option>
-                                    <option value="-6h" selected>6 Jam Terakhir</option>
-                                    <option value="-24h">24 Jam Terakhir</option>
-                                    <option value="-7d">7 Hari Terakhir</option>
-                                    <option value="-30d">30 Hari (1 Bulan)</option>
-                                    <option value="-2M">60 Hari (2 Bulan)</option>
-                                    <option value="-3M">90 Hari (3 Bulan)</option>
-                                </select>
-                            </div>
-                            <div class="lg:col-span-2">
-                                <label for="nextdnsDeviceSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Perangkat</label>
-                                <select id="nextdnsDeviceSelect" onchange="loadNextdnsLogs(true, false)" class="liquid-input w-full rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
-                                    <option value="">Semua Perangkat</option>
-                                </select>
-                            </div>
-                            <div class="sm:col-span-2 lg:col-span-12 flex items-center justify-end gap-2 pt-1">
-                                <button type="button" onclick="resetNextdnsFilters()" class="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap" title="Reset Filter">
-                                    Reset Filter
-                                </button>
-                                <button type="button" onclick="loadNextdnsLogs(true, false)" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
-                                    <i class="fa-solid fa-filter mr-1"></i>Terapkan Filter
-                                </button>
+
+                            <!-- Logs Table -->
+                            <div class="liquid-glass rounded-[24px] overflow-hidden">
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
+                                        <thead>
+                                            <tr class="bg-white/40 text-slate-600 font-semibold">
+                                                <th class="py-3 px-4 whitespace-nowrap">Waktu (WIB)</th>
+                                                <th class="py-3 px-4">Domain / Situs</th>
+                                                <th class="py-3 px-4">Perangkat / Client IP</th>
+                                                <th class="py-3 px-4">Protokol</th>
+                                                <th class="py-3 px-4 text-right">Status &amp; Keterangan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="nextdnsLogsTableBody" class="divide-y divide-slate-900/5 tabular-nums">
+                                            <tr><td colspan="5" class="py-8 px-4 text-center text-slate-400">Memuat log aktivitas internet...</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="px-4 py-3 border-t border-slate-900/8 bg-white/30 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                                    <span id="nextdnsLoadedCountLabel" class="font-mono tabular-nums">0 entri dimuat</span>
+                                    <button type="button" id="btnNextdnsLoadMore" onclick="loadNextdnsLogs(false, true)" class="hidden px-3.5 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-400 bg-blue-500/12 border border-blue-500/25 rounded-xl hover:bg-blue-600 hover:text-white transition-colors whitespace-nowrap">
+                                        <i class="fa-solid fa-angles-down mr-1"></i>Muat Lebih Banyak
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
-                        <!-- Logs Table -->
-                        <div class="liquid-glass rounded-[24px] overflow-hidden">
-                            <div class="overflow-x-auto">
-                                <table class="min-w-full divide-y divide-slate-900/8 text-xs text-left">
-                                    <thead>
-                                        <tr class="bg-white/40 text-slate-600 font-semibold">
-                                            <th class="py-3 px-4 whitespace-nowrap">Waktu (WIB)</th>
-                                            <th class="py-3 px-4">Domain / Situs</th>
-                                            <th class="py-3 px-4">Perangkat / Client IP</th>
-                                            <th class="py-3 px-4">Protokol</th>
-                                            <th class="py-3 px-4 text-right">Status &amp; Keterangan</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="nextdnsLogsTableBody" class="divide-y divide-slate-900/5 tabular-nums">
-                                        <tr><td colspan="5" class="py-8 px-4 text-center text-slate-400">Memuat log aktivitas internet...</td></tr>
-                                    </tbody>
-                                </table>
+                        <!-- SUB-VIEW 2: KONTROL ORANG TUA & PEMBATASAN APLIKASI -->
+                        <div id="nextdnsSubViewParental" class="hidden space-y-4">
+                            <div class="liquid-glass rounded-[22px] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                                <div class="min-w-0 space-y-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h4 class="text-sm font-bold text-slate-900">Kontrol Orang Tua &amp; Blokir Aplikasi</h4>
+                                        <span id="parentalStorageTag" class="font-mono text-[11px] font-semibold text-slate-600 bg-slate-900/5 px-2 py-0.5 rounded-lg">Debian JSON · Auto-Sync NextDNS</span>
+                                    </div>
+                                    <p id="parentalSyncStatusText" class="text-xs text-slate-500 tabular-nums">
+                                        Pilih aplikasi yang ingin dibatasi; daftar domain tersimpan di server Debian dan otomatis dikirim ke NextDNS profil target.
+                                    </p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                    <div class="text-right hidden sm:block mr-1">
+                                        <span id="parentalActiveDomainCount" class="font-mono text-xs font-bold text-slate-900 tabular-nums block">0 domain diblokir</span>
+                                        <span id="parentalLastSyncedLabel" class="text-[11px] text-slate-500 tabular-nums">Belum disinkronkan</span>
+                                    </div>
+                                    <button type="button" id="btnSyncParentalNow" onclick="syncNextdnsParentalProfile()" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-colors whitespace-nowrap shadow-xs">
+                                        <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Sinkronkan NextDNS
+                                    </button>
+                                </div>
                             </div>
-                            <div class="px-4 py-3 border-t border-slate-900/8 bg-white/30 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                                <span id="nextdnsLoadedCountLabel" class="font-mono tabular-nums">0 entri dimuat</span>
-                                <button type="button" id="btnNextdnsLoadMore" onclick="loadNextdnsLogs(false, true)" class="hidden px-3.5 py-1.5 text-xs font-semibold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-xl hover:bg-blue-600 hover:text-white transition-colors whitespace-nowrap">
-                                    <i class="fa-solid fa-angles-down mr-1"></i>Muat Lebih Banyak
-                                </button>
+
+                            <div id="parentalAppsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div class="liquid-glass rounded-[20px] p-5 text-xs text-slate-500 md:col-span-2 text-center">Memuat daftar aplikasi dari server Debian...</div>
+                            </div>
+
+                            <div class="liquid-glass rounded-[22px] p-4 sm:p-5 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <h4 class="text-xs font-bold text-slate-900">Domain Tambahan Khusus Profil Target</h4>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">Tambahkan domain kustom lain di luar 10 aplikasi utama (dipisahkan baris baru atau koma).</p>
+                                    </div>
+                                    <button type="button" id="btnSaveParentalCustom" onclick="saveParentalCustomDomains()" class="px-3.5 py-2 text-xs font-semibold text-blue-700 dark:text-blue-400 bg-blue-500/12 border border-blue-500/25 rounded-xl hover:bg-blue-600 hover:text-white transition-colors whitespace-nowrap">
+                                        <i class="fa-solid fa-plus mr-1"></i>Simpan &amp; Sinkronkan Tambahan
+                                    </button>
+                                </div>
+                                <textarea id="parentalCustomDomainsInput" rows="3" placeholder="contoh-situs.com, game-online.net" class="liquid-input w-full rounded-xl p-3 font-mono text-xs text-slate-900 outline-none resize-y leading-relaxed"></textarea>
                             </div>
                         </div>
                     </div>
@@ -5901,6 +6020,18 @@ Header: X-Api-Key: &lt;API_KEY&gt;</pre>
                 if (el('custNdnsDotValue')) el('custNdnsDotValue').textContent = data.endpoints?.dot || '';
                 if (el('custNdnsDohValue')) el('custNdnsDohValue').textContent = data.endpoints?.doh || '';
 
+                const parentalNotice = el('custNdnsParentalNotice');
+                const parentalText = el('custNdnsParentalText');
+                const blockedAppsList = Array.isArray(data.parentalControl?.blockedApps) ? data.parentalControl.blockedApps : [];
+                if (parentalNotice && parentalText) {
+                    if (blockedAppsList.length > 0) {
+                        parentalText.textContent = `Pembatasan Aplikasi Aktif (${blockedAppsList.length}): ${blockedAppsList.map(a => a.name).join(', ')}`;
+                        parentalNotice.classList.remove('hidden');
+                    } else {
+                        parentalNotice.classList.add('hidden');
+                    }
+                }
+
                 const grid = el('custNdnsGuidesGrid');
                 if (grid && Array.isArray(data.guides)) {
                     grid.innerHTML = data.guides.map(g => {
@@ -5912,7 +6043,7 @@ Header: X-Api-Key: &lt;API_KEY&gt;</pre>
                                 <div class="space-y-1.5">
                                     <div class="flex items-center justify-between gap-2">
                                         <h4 class="text-xs font-bold text-slate-900">${escapeHtml(g.title)}</h4>
-                                        <button type="button" data-copy="${escapeHtml(g.copyValue || '')}" onclick="copyTextValue(this.getAttribute('data-copy'), 'Pengaturan ${escapeHtml(g.title)} disalin!')" class="px-2 py-0.5 text-[10px] font-semibold text-blue-700 bg-blue-500/12 border border-blue-500/25 rounded-lg hover:bg-blue-600 hover:text-white transition-colors shrink-0">Salin</button>
+                                        <button type="button" data-copy="${escapeHtml(g.copyValue || '')}" onclick="copyTextValue(this.getAttribute('data-copy'), 'Pengaturan ${escapeHtml(g.title)} disalin!')" class="px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:text-blue-400 bg-blue-500/12 border border-blue-500/25 rounded-lg hover:bg-blue-600 hover:text-white transition-colors shrink-0">Salin</button>
                                     </div>
                                     <ol class="space-y-1">${stepsHtml}</ol>
                                 </div>
@@ -5977,13 +6108,40 @@ Header: X-Api-Key: &lt;API_KEY&gt;</pre>
 
         function updateNextdnsCustomerApiSnippet(keyVal) {
             if (el('nextdnsCustomerApiKeyInput')) el('nextdnsCustomerApiKeyInput').value = keyVal || '-';
+            const k = keyVal || '<API_KEY>';
+            const origin = window.location.origin;
             if (el('nextdnsCustomerApiSnippet')) {
-                const k = keyVal || '<API_KEY>';
                 el('nextdnsCustomerApiSnippet').textContent =
-`GET  ${window.location.origin}/api/integration/customer-nextdns?username=CUSTOMER_USERNAME
-POST ${window.location.origin}/api/integration/customer-nextdns/verify
-GET  ${window.location.origin}/api/integration/nextdns/profiles
+`GET  ${origin}/api/integration/customer-nextdns?username=CUSTOMER_USERNAME
+POST ${origin}/api/integration/customer-nextdns/verify
+GET  ${origin}/api/integration/nextdns/profiles
 Header: X-Api-Key: ${k}`;
+            }
+            if (el('nextdnsCustomerPromptSnippet')) {
+                el('nextdnsCustomerPromptSnippet').value =
+`Tambahkan halaman/menu "Konfigurasi NextDNS & Cek Status DNS" pada website khusus customer saat customer sudah login.
+
+Gunakan integrasi API ke server HS Administrator (${origin}) dengan header:
+X-Api-Key: ${k}
+
+1. Saat halaman dimuat, panggil endpoint dari backend website customer (jangan simpan API Key di browser):
+   GET ${origin}/api/integration/customer-nextdns?username={USERNAME_CUSTOMER}
+   Header: X-Api-Key: ${k}
+
+2. Jika response.configured === false, tampilkan pesan bahwa Admin belum menerapkan profil NextDNS untuk akun ini.
+   Jika configured === true, tampilkan:
+   - Profile ID & Nama Profil (profileId, profileName)
+   - Hostname Private DNS Android (endpoints.dot) dan URL DoH Windows/Browser/MikroTik (endpoints.doh) lengkap dengan tombol Salin
+   - Panduan langkah demi langkah dari array guides[] (Android, Windows 11/Browser, iPhone/iPad/macOS, MikroTik)
+   - Jika parentalControl.blockedApps tidak kosong, tampilkan daftar aplikasi yang sedang dibatasi oleh admin.
+
+3. Tambahkan tombol "Cek Status DNS" yang melakukan:
+   a) Fetch dari browser customer ke https://test.nextdns.io (mode JSON, simpan hasilnya ke clientTestResult; abaikan jika diblokir/error).
+   b) Kirim ke backend website customer lalu teruskan ke:
+      POST ${origin}/api/integration/customer-nextdns/verify
+      Header: X-Api-Key: ${k}, Content-Type: application/json
+      Body: { "username": "{USERNAME_CUSTOMER}", "clientTestResult": clientTestResult }
+   c) Tampilkan badge status berdasarkan response.verified (Hijau jika true, Kuning jika wrong_profile, Merah jika belum aktif), response.message, activeProtocol, queries24h, dan blocked24h.`;
             }
         }
 
@@ -6165,9 +6323,306 @@ Header: X-Api-Key: ${k}`;
             });
         }
 
+        let nextdnsSubView = 'logs';
+        let parentalStateCache = { apps: [], blockedApps: [], customBlockedDomains: [], desiredDomainsCount: 0, syncInfo: null };
+        let parentalLoading = false;
+
+        function getParentalAppIconMeta(appId) {
+            const map = {
+                whatsapp: { icon: 'fa-brands fa-whatsapp', cls: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25' },
+                tiktok: { icon: 'fa-brands fa-tiktok', cls: 'bg-slate-900/10 text-slate-900 border-slate-900/20' },
+                instagram: { icon: 'fa-brands fa-instagram', cls: 'bg-pink-500/12 text-pink-600 dark:text-pink-400 border-pink-500/25' },
+                youtube: { icon: 'fa-brands fa-youtube', cls: 'bg-red-500/12 text-red-600 dark:text-red-400 border-red-500/25' },
+                shopee: { icon: 'fa-solid fa-bag-shopping', cls: 'bg-orange-500/12 text-orange-600 dark:text-orange-400 border-orange-500/25' },
+                blu_bca: { icon: 'fa-solid fa-building-columns', cls: 'bg-cyan-500/12 text-cyan-700 dark:text-cyan-400 border-cyan-500/25' },
+                bca_mobile: { icon: 'fa-solid fa-landmark', cls: 'bg-blue-500/12 text-blue-700 dark:text-blue-400 border-blue-500/25' },
+                my_bca: { icon: 'fa-solid fa-wallet', cls: 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border-indigo-500/25' },
+                livin_mandiri: { icon: 'fa-solid fa-vault', cls: 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25' },
+                seabank: { icon: 'fa-solid fa-water', cls: 'bg-orange-500/12 text-orange-600 dark:text-orange-400 border-orange-500/25' }
+            };
+            return map[appId] || { icon: 'fa-solid fa-globe', cls: 'bg-slate-500/12 text-slate-700 border-slate-500/20' };
+        }
+
+        function switchNextdnsSubView(viewName) {
+            nextdnsSubView = viewName === 'parental' ? 'parental' : 'logs';
+            const logsPanel = el('nextdnsSubViewLogs');
+            const parentalPanel = el('nextdnsSubViewParental');
+            const btnLogs = el('btnSubNdnsLogs');
+            const btnParental = el('btnSubNdnsParental');
+
+            if (logsPanel) logsPanel.classList.toggle('hidden', nextdnsSubView !== 'logs');
+            if (parentalPanel) parentalPanel.classList.toggle('hidden', nextdnsSubView !== 'parental');
+
+            if (btnLogs && btnParental) {
+                if (nextdnsSubView === 'logs') {
+                    btnLogs.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white transition-colors whitespace-nowrap';
+                    btnParental.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-700 bg-white/75 border border-slate-900/10 hover:bg-white transition-colors whitespace-nowrap';
+                } else {
+                    btnParental.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white transition-colors whitespace-nowrap';
+                    btnLogs.className = 'px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-700 bg-white/75 border border-slate-900/10 hover:bg-white transition-colors whitespace-nowrap';
+                }
+            }
+            if (nextdnsSubView === 'parental') {
+                loadNextdnsParental();
+            }
+        }
+
+        function onNextdnsTargetProfileChange() {
+            loadNextdnsLogs(true, false);
+            if (nextdnsSubView === 'parental') {
+                loadNextdnsParental();
+            }
+        }
+
+        function renderParentalAppsGrid() {
+            const grid = el('parentalAppsGrid');
+            if (!grid) return;
+            const apps = Array.isArray(parentalStateCache.apps) ? parentalStateCache.apps : [];
+            const blockedSet = new Set(parentalStateCache.blockedApps || []);
+
+            if (el('parentalActiveDomainCount')) {
+                el('parentalActiveDomainCount').textContent = `${Number(parentalStateCache.desiredDomainsCount || 0)} domain diblokir`;
+            }
+            if (el('parentalLastSyncedLabel')) {
+                const ts = parentalStateCache.syncInfo && parentalStateCache.syncInfo.lastSyncedAt;
+                el('parentalLastSyncedLabel').textContent = ts ? `Sinkron: ${formatWibDate(ts)}` : 'Belum disinkronkan';
+            }
+            if (el('parentalSyncStatusText') && parentalStateCache.syncInfo && parentalStateCache.syncInfo.lastSyncMessage) {
+                el('parentalSyncStatusText').textContent = parentalStateCache.syncInfo.lastSyncMessage;
+            }
+            if (el('parentalCustomDomainsInput')) {
+                el('parentalCustomDomainsInput').value = (parentalStateCache.customBlockedDomains || []).join('\n');
+            }
+
+            if (apps.length === 0) {
+                grid.innerHTML = '<div class="liquid-glass rounded-[20px] p-5 text-xs text-slate-500 md:col-span-2 text-center">Belum ada aplikasi kontrol orang tua terdaftar.</div>';
+                return;
+            }
+
+            grid.innerHTML = apps.map(appItem => {
+                const isBlocked = blockedSet.has(appItem.id);
+                const domains = Array.isArray(appItem.domains) ? appItem.domains : [];
+                const preview = domains.slice(0, 3).join(', ') + (domains.length > 3 ? ` +${domains.length - 3}` : '');
+                const meta = getParentalAppIconMeta(appItem.id);
+
+                return `
+                    <div class="liquid-glass rounded-[20px] p-4 flex items-center justify-between gap-3 border ${isBlocked ? 'border-red-500/35 bg-red-500/[0.04]' : 'border-white/70'} transition-colors">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${meta.cls}">
+                                <i class="${meta.icon} text-base"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <h5 class="text-xs font-bold text-slate-900 truncate">${escapeHtml(appItem.name)}</h5>
+                                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${isBlocked ? 'bg-red-500/15 text-red-700 dark:text-red-400' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'}">${isBlocked ? 'Diblokir' : 'Diizinkan'}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums">${escapeHtml(appItem.category || 'Aplikasi')} · ${domains.length} domain</div>
+                                <div class="text-[10px] font-mono text-slate-500 mt-1 truncate max-w-[230px]" title="${escapeHtml(domains.join(', '))}">${escapeHtml(preview)}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="openParentalDomainModal('${escapeHtml(appItem.id)}')" class="px-2.5 py-2 text-[11px] font-semibold text-slate-700 bg-white/80 border border-slate-900/10 rounded-xl hover:bg-white transition-colors whitespace-nowrap" title="Lihat &amp; Edit Domain di Debian">
+                                <i class="fa-solid fa-pen-to-square mr-1"></i>Domain
+                            </button>
+                            <button type="button" id="btnToggleParental_${escapeHtml(appItem.id)}" onclick="toggleParentalApp('${escapeHtml(appItem.id)}', ${isBlocked ? 'false' : 'true'})" class="px-3 py-2 text-[11px] font-semibold rounded-xl transition-colors whitespace-nowrap shadow-xs ${isBlocked ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-red-600 hover:bg-red-700 text-white'}">
+                                ${isBlocked ? 'Izinkan' : 'Blokir'}
+                            </button>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        async function loadNextdnsParental() {
+            if (userRole !== 'admin' || parentalLoading) return;
+            parentalLoading = true;
+            const targetPid = (el('nextdnsTargetProfileSelect')?.value || '').trim();
+            try {
+                const { ok, data } = await apiPost('/api/admin/nextdns/parental/get', {
+                    token: getAuthToken(),
+                    profileId: targetPid
+                });
+                if (ok && data && data.success) {
+                    parentalStateCache = {
+                        apps: data.apps || [],
+                        blockedApps: data.blockedApps || [],
+                        customBlockedDomains: data.customBlockedDomains || [],
+                        desiredDomainsCount: data.desiredDomainsCount || 0,
+                        syncInfo: data.syncInfo || null
+                    };
+                    renderParentalAppsGrid();
+                }
+            } catch (e) {} finally {
+                parentalLoading = false;
+            }
+        }
+
+        async function toggleParentalApp(appId, shouldBlock) {
+            if (userRole !== 'admin') return;
+            const btn = el(`btnToggleParental_${appId}`);
+            const prevText = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            }
+            const targetPid = (el('nextdnsTargetProfileSelect')?.value || '').trim();
+            try {
+                const { ok, data } = await apiPost('/api/admin/nextdns/parental/toggle-app', {
+                    token: getAuthToken(),
+                    profileId: targetPid,
+                    appId,
+                    blocked: Boolean(shouldBlock)
+                });
+                if (ok && data && data.success) {
+                    parentalStateCache.blockedApps = data.blockedApps || [];
+                    parentalStateCache.desiredDomainsCount = data.desiredDomainsCount || 0;
+                    parentalStateCache.syncInfo = data.syncInfo || null;
+                    renderParentalAppsGrid();
+                    showToast(data.message || 'Status kontrol orang tua diperbarui.', 'success');
+                } else {
+                    if (data && Array.isArray(data.blockedApps)) {
+                        parentalStateCache.blockedApps = data.blockedApps;
+                        renderParentalAppsGrid();
+                    }
+                    showToast((data && data.message) || 'Gagal memperbarui aturan NextDNS.', 'error');
+                }
+            } catch (e) {
+                showToast('Gagal menghubungi server aplikasi.', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    if (!parentalStateCache.apps.length) btn.innerHTML = prevText;
+                }
+            }
+        }
+
+        async function syncNextdnsParentalProfile() {
+            if (userRole !== 'admin') return;
+            const btn = el('btnSyncParentalNow');
+            const prevHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Menyinkronkan...';
+            }
+            const targetPid = (el('nextdnsTargetProfileSelect')?.value || '').trim();
+            try {
+                const { ok, data } = await apiPost('/api/admin/nextdns/parental/sync', {
+                    token: getAuthToken(),
+                    profileId: targetPid
+                });
+                if (ok && data && data.success) {
+                    parentalStateCache.blockedApps = data.blockedApps || [];
+                    parentalStateCache.customBlockedDomains = data.customBlockedDomains || [];
+                    parentalStateCache.desiredDomainsCount = data.desiredDomainsCount || 0;
+                    parentalStateCache.syncInfo = data.syncInfo || null;
+                    renderParentalAppsGrid();
+                    showToast(data.message || 'Berhasil disinkronkan ke NextDNS!', 'success');
+                } else {
+                    showToast((data && data.message) || 'Gagal menyinkronkan ke NextDNS.', 'error');
+                }
+            } catch (e) {
+                showToast('Gagal menghubungi server.', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = prevHtml || '<i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Sinkronkan NextDNS';
+                }
+            }
+        }
+
+        async function saveParentalCustomDomains() {
+            if (userRole !== 'admin') return;
+            const btn = el('btnSaveParentalCustom');
+            const prevHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Menyimpan...';
+            }
+            const targetPid = (el('nextdnsTargetProfileSelect')?.value || '').trim();
+            const customRaw = el('parentalCustomDomainsInput')?.value || '';
+            try {
+                const { ok, data } = await apiPost('/api/admin/nextdns/parental/sync', {
+                    token: getAuthToken(),
+                    profileId: targetPid,
+                    customBlockedDomains: customRaw
+                });
+                if (ok && data && data.success) {
+                    parentalStateCache.customBlockedDomains = data.customBlockedDomains || [];
+                    parentalStateCache.desiredDomainsCount = data.desiredDomainsCount || 0;
+                    parentalStateCache.syncInfo = data.syncInfo || null;
+                    renderParentalAppsGrid();
+                    showToast('Domain tambahan disimpan ke Debian & disinkronkan ke NextDNS!', 'success');
+                } else {
+                    showToast((data && data.message) || 'Gagal menyimpan domain tambahan.', 'error');
+                }
+            } catch (e) {
+                showToast('Gagal menghubungi server.', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = prevHtml || '<i class="fa-solid fa-plus mr-1"></i>Simpan &amp; Sinkronkan Tambahan';
+                }
+            }
+        }
+
+        function openParentalDomainModal(appId) {
+            const appDef = (parentalStateCache.apps || []).find(a => a.id === appId);
+            if (!appDef) return;
+            if (el('parentalModalAppId')) el('parentalModalAppId').value = appDef.id;
+            if (el('parentalModalTitle')) el('parentalModalTitle').textContent = `Daftar Domain: ${appDef.name}`;
+            if (el('parentalModalDomainsTextarea')) {
+                el('parentalModalDomainsTextarea').value = (appDef.domains || []).join('\n');
+            }
+            if (el('parentalModalErrorBox')) el('parentalModalErrorBox').classList.add('hidden');
+            showEl('parentalDomainModal');
+        }
+
+        async function saveParentalAppDomains(resetDefault = false) {
+            if (userRole !== 'admin') return;
+            const appId = (el('parentalModalAppId')?.value || '').trim();
+            const domainsRaw = el('parentalModalDomainsTextarea')?.value || '';
+            const errBox = el('parentalModalErrorBox');
+            const btnSave = el('btnParentalSaveDomains');
+            if (errBox) errBox.classList.add('hidden');
+            if (btnSave) {
+                btnSave.disabled = true;
+                btnSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Menyimpan...';
+            }
+            const targetPid = (el('nextdnsTargetProfileSelect')?.value || '').trim();
+            try {
+                const { ok, data } = await apiPost('/api/admin/nextdns/parental/update-domains', {
+                    token: getAuthToken(),
+                    profileId: targetPid,
+                    appId,
+                    domains: domainsRaw,
+                    resetDefault: Boolean(resetDefault)
+                });
+                if (ok && data && data.success) {
+                    hideEl('parentalDomainModal');
+                    showToast(data.message || 'Daftar domain disimpan ke Debian.', 'success');
+                    await loadNextdnsParental();
+                } else {
+                    if (errBox) {
+                        errBox.textContent = (data && data.message) || 'Gagal menyimpan daftar domain.';
+                        errBox.classList.remove('hidden');
+                    }
+                }
+            } catch (e) {
+                if (errBox) {
+                    errBox.textContent = 'Gagal menghubungi server.';
+                    errBox.classList.remove('hidden');
+                }
+            } finally {
+                if (btnSave) {
+                    btnSave.disabled = false;
+                    btnSave.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1.5"></i>Simpan &amp; Sinkronkan';
+                }
+            }
+        }
+
         function openNextdnsTab() {
             if (userRole !== 'admin') return;
             loadNextdnsLogs(true, false);
+            loadNextdnsParental();
             if (nextdnsAutoRefreshEnabled) startNextdnsAutoRefresh();
         }
 
@@ -6176,7 +6631,7 @@ Header: X-Api-Key: ${k}`;
             if (!btn) return;
             const span = btn.querySelector('span');
             if (nextdnsAutoRefreshEnabled) {
-                btn.className = 'px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs';
+                btn.className = 'px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs';
                 if (span) span.textContent = 'Auto 5d: Aktif';
             } else {
                 btn.className = 'px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white/75 border border-white/90 rounded-xl hover:bg-white transition-colors whitespace-nowrap shadow-xs';
@@ -6202,7 +6657,7 @@ Header: X-Api-Key: ${k}`;
                 const tabVisible = el('content-nextdns') && !el('content-nextdns').classList.contains('hidden');
                 const searchFocused = document.activeElement && document.activeElement.id === 'nextdnsSearchInput';
                 const viewingPaginatedExtra = nextdnsLogsCache.length > 50;
-                if (tabVisible && !searchFocused && !viewingPaginatedExtra) {
+                if (tabVisible && nextdnsSubView === 'logs' && !searchFocused && !viewingPaginatedExtra) {
                     loadNextdnsLogs(true, false, true);
                 }
             }, 5000);
@@ -6221,7 +6676,7 @@ Header: X-Api-Key: ${k}`;
             if (el('nextdnsStatusSelect')) el('nextdnsStatusSelect').value = '';
             if (el('nextdnsFromSelect')) el('nextdnsFromSelect').value = '-6h';
             if (el('nextdnsDeviceSelect')) el('nextdnsDeviceSelect').value = '';
-            loadNextdnsLogs(true, false);
+            onNextdnsTargetProfileChange();
         }
 
         function syncNextdnsTargetProfileSelect(cfg, customerProfiles) {
